@@ -99,3 +99,46 @@ export async function compressRoomPhotoFile(file: File): Promise<CompressedImage
   };
 }
 
+/**
+ * Downscales very large (>4 MB) camera photos to a crisp 1600px WebP/JPEG File
+ * before uploading to Vercel Blob so huge phone photos never hit serverless body limits.
+ */
+export async function optimizePhotoForBlobUpload(file: File): Promise<File> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Please choose a JPG, PNG, WebP, or AVIF image file.');
+  }
+  const FOUR_MB = 4 * 1024 * 1024;
+  if (
+    file.size <= FOUR_MB &&
+    ['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type)
+  ) {
+    return file;
+  }
+
+  const rawDataUrl = await readFileAsDataUrl(file);
+  const img = await loadImageElement(rawDataUrl);
+  const scale = Math.min(1, 1600 / img.naturalWidth, 1200 / img.naturalHeight);
+  const width = Math.max(1, Math.round(img.naturalWidth * scale));
+  const height = Math.max(1, Math.round(img.naturalHeight * scale));
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Browser canvas is unavailable for image optimization.');
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, width, height);
+
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob((b) => resolve(b), 'image/webp', 0.86),
+  );
+  if (!blob) {
+    throw new Error('Could not optimize oversized image.');
+  }
+  const stem = file.name.replace(/\.[^.]+$/, '') || 'room-photo';
+  return new File([blob], `${stem}.webp`, { type: blob.type || 'image/webp' });
+}
+

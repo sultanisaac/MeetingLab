@@ -7,6 +7,8 @@ export interface AppConfig {
   redisUrl: string | null;
   redisToken: string | null;
   useRedis: boolean;
+  blobToken: string | null;
+  useVercelBlob: boolean;
   xenditSecretKey: string | null;
   xenditCallbackToken: string;
   sessionSecret: string;
@@ -18,6 +20,8 @@ export function getAppConfig(): AppConfig {
     process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || null;
   const redisToken =
     process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || null;
+
+  const blobToken = process.env.BLOB_READ_WRITE_TOKEN || null;
 
   const rawPaymentMode = process.env.PAYMENT_MODE;
   const paymentMode: PaymentMode =
@@ -38,6 +42,8 @@ export function getAppConfig(): AppConfig {
     redisUrl,
     redisToken,
     useRedis: Boolean(redisUrl && redisToken),
+    blobToken,
+    useVercelBlob: Boolean(blobToken),
     xenditSecretKey: process.env.XENDIT_SECRET_KEY || null,
     xenditCallbackToken:
       process.env.XENDIT_CALLBACK_TOKEN || 'meetinglab-demo-callback-token',

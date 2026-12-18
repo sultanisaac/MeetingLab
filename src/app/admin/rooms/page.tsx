@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getJakartaNowParts } from '@/domain/format';
 import { requireAdmin } from '@/server/auth/session';
+import { getAppConfig } from '@/server/config';
 import { getRepositories } from '@/server/repositories';
 import { RoomsManagerClient } from '@/components/admin/rooms-manager-client';
 
@@ -17,6 +18,7 @@ export default async function AdminRoomsPage({
 }) {
   await requireAdmin();
   const [query, repos] = await Promise.all([searchParams, getRepositories()]);
+  const config = getAppConfig();
   const [rooms, locations] = await Promise.all([
     repos.rooms.listAll(),
     repos.locations.listAll(),
@@ -29,6 +31,7 @@ export default async function AdminRoomsPage({
         locations={locations}
         todayWib={getJakartaNowParts().dateWib}
         initialEditRoomId={query.edit}
+        useVercelBlob={config.useVercelBlob}
       />
     </div>
   );

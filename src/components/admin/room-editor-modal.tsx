@@ -22,7 +22,7 @@ import {
   ROOM_TYPE_LABELS,
 } from '@/domain/rooms';
 import type { Location, Room, RoomType } from '@/domain/schemas';
-import { compressRoomPhotoFile } from '@/lib/compress-image';
+import { compressRoomPhotoFile, optimizePhotoForBlobUpload } from '@/lib/compress-image';
 import { deleteRoomAction, saveRoomDetailsAction } from '@/server/actions/admin';
 import { RoomImage } from '@/components/rooms/room-image';
 import {
@@ -102,8 +102,12 @@ function buildInitialDraft(room: Room | null, locations: Location[], totalRooms:
   };
 }
 
+function isBlobHostedUrl(imageUrl: string): boolean {
+  return imageUrl.includes('.public.blob.vercel-storage.com/');
+}
+
 function inferPhotoTab(imageUrl: string): PhotoTab {
-  if (imageUrl.startsWith('data:image/')) return 'upload';
+  if (imageUrl.startsWith('data:image/') || isBlobHostedUrl(imageUrl)) return 'upload';
   if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) return 'url';
   return 'preset';
 }
@@ -114,6 +118,7 @@ export function RoomEditorModal({
   room,
   locations,
   totalRooms,
+  useVercelBlob = false,
   onSaved,
 }: {
   open: boolean;
@@ -121,6 +126,7 @@ export function RoomEditorModal({
   room: Room | null;
   locations: Location[];
   totalRooms: number;
+  useVercelBlob?: boolean;
   onSaved: (savedRoom?: Room) => void;
 }) {
   const { toast } = useToast();
@@ -150,6 +156,36 @@ export function RoomEditorModal({
     setError(null);
     setCompressing(true);
     try {
+      if (useVercelBlob) {
+        const uploadFile = await optimizePhotoForBlobUpload(file);
+        const body = new FormData();
+        body.append('file', uploadFile);
+        const res = await fetch('/api/admin/upload', {
+          method: 'POST',
+          body,
+        });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          url?: string;
+          sizeBytes?: number;
+          fallbackRequired?: boolean;
+          error?: string;
+        };
+
+        if (res.ok && data.ok && data.url) {
+          const kb = Math.max(1, Math.round((data.sizeBytes ?? uploadFile.size) / 1024));
+          setDraft((prev) => ({ ...prev, imageUrl: data.url ?? '' }));
+          setCompressedMeta(`${kb} KB · Uploaded to Vercel Blob CDN`);
+          setPhotoTab('upload');
+          return;
+        }
+
+        if (!data.fallbackRequired) {
+          throw new Error(data.error ?? 'Vercel Blob upload failed.');
+        }
+      }
+
+      // Zero-config fallback (Option A: compressed WebP/JPEG stored in Redis/memory)
       const result = await compressRoomPhotoFile(file);
       setDraft((prev) => ({ ...prev, imageUrl: result.dataUrl }));
       setCompressedMeta(`${result.kbSize} KB · ${result.width}×${result.height}px · Stored in Redis`);
@@ -328,14 +364,23 @@ export function RoomEditorModal({
               </div>
             </div>
 
-            {/* Room Photo Studio (Option A: Upload compressed to Redis, URL, or Preset) */}
+            {/* Room Photo Studio (Vercel Blob CDN with automatic Redis fallback) */}
             <div className="rounded-[18px] border border-neutral-200 bg-neutral-0 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-bold text-navy-900">Room Photo</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-bold text-navy-900">Room Photo</p>
+                    <Badge
+                      variant={useVercelBlob ? 'success' : 'neutral'}
+                      className="font-lab text-[10px]"
+                    >
+                      {useVercelBlob ? 'Vercel Blob CDN' : 'Redis fallback'}
+                    </Badge>
+                  </div>
                   <p className="text-xs text-slate-500">
-                    Upload from disk (auto-compressed for Redis), paste an image URL, or pick a
-                    blueprint preset.
+                    {useVercelBlob
+                      ? 'Upload high-res photos straight to Vercel Blob CDN, paste any URL, or pick a blueprint preset.'
+                      : 'Upload from disk (auto-compressed for Redis), paste an image URL, or pick a blueprint preset.'}
                   </p>
                 </div>
                 <div className="inline-flex rounded-[10px] border border-neutral-200 bg-cloud-50 p-1">
@@ -390,12 +435,15 @@ export function RoomEditorModal({
                     <ImagePlus className="h-6 w-6 text-steel-600" />
                     <p className="mt-2 text-xs font-semibold text-navy-900">
                       {compressing
-                        ? 'Compressing photo for fast Redis loading…'
-                        : 'Drop a JPG, PNG, or WebP room photo here'}
+                        ? useVercelBlob
+                          ? 'Uploading photo to Vercel Blob CDN…'
+                          : 'Compressing photo for fast Redis loading…'
+                        : 'Drop a JPG, PNG, WebP, or AVIF room photo here'}
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-500">
-                      Auto-resized to max 960×640 (~45–90 KB WebP) and stored directly in Upstash
-                      Redis.
+                      {useVercelBlob
+                        ? 'Uploads up to 4 MB directly to Vercel Blob CDN (larger photos auto-optimize to 1600px WebP).'
+                        : 'Auto-resized to max 960×640 (~45–90 KB WebP) and stored directly in Upstash Redis.'}
                     </p>
                     <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                       <Button
@@ -425,6 +473,10 @@ export function RoomEditorModal({
                     {compressedMeta ? (
                       <p className="mt-2 font-lab text-[11px] font-semibold text-success">
                         ✓ {compressedMeta}
+                      </p>
+                    ) : isBlobHostedUrl(draft.imageUrl) ? (
+                      <p className="mt-2 font-lab text-[11px] font-semibold text-success">
+                        ✓ Hosted on Vercel Blob CDN
                       </p>
                     ) : draft.imageUrl.startsWith('data:image/') ? (
                       <p className="mt-2 font-lab text-[11px] font-semibold text-success">

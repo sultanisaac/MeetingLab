@@ -51,11 +51,13 @@ export function RoomsManagerClient({
   locations,
   todayWib,
   initialEditRoomId,
+  useVercelBlob = false,
 }: {
   rooms: Room[];
   locations: Location[];
   todayWib: string;
   initialEditRoomId?: string;
+  useVercelBlob?: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -207,6 +209,9 @@ export function RoomsManagerClient({
             <Star className="h-3.5 w-3.5 fill-signal-500 text-signal-600" />
             <strong className="font-lab text-navy-900">{avgRating.toFixed(2)}</strong>
           </span>
+          <Badge variant={useVercelBlob ? 'success' : 'neutral'} className="font-lab text-[10px]">
+            {useVercelBlob ? 'Photos: Vercel Blob CDN' : 'Photos: Redis fallback'}
+          </Badge>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -446,6 +451,7 @@ export function RoomsManagerClient({
           room={editingRoom}
           locations={locations}
           totalRooms={rooms.length}
+          useVercelBlob={useVercelBlob}
           onSaved={() => router.refresh()}
         />
       ) : null}
