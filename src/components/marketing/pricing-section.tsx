@@ -75,52 +75,38 @@ export function PricingSection({
           return (
             <div
               key={plan.id}
-              className={`relative flex flex-col justify-between rounded-[24px] border p-6 sm:p-7 ${
+              className={`relative flex flex-col justify-between rounded-[24px] bg-neutral-0 p-6 text-navy-900 sm:p-7 ${
                 isPopular
-                  ? 'border-signal-500 bg-navy-800 text-neutral-0'
-                  : 'border-neutral-200 bg-neutral-0 text-navy-900'
+                  ? 'border-2 border-signal-500 shadow-[var(--shadow-floating)]'
+                  : 'border border-neutral-200'
               }`}
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xl font-extrabold tracking-tight">{plan.name}</h3>
+                  <h3 className="text-xl font-extrabold tracking-tight text-navy-900">{plan.name}</h3>
                   {plan.badge ? (
-                    <Badge variant={isPopular ? 'signalDark' : 'signal'}>
+                    <Badge variant="signal">
                       {isPopular ? <Sparkles className="h-3 w-3" /> : null}
                       {plan.badge}
                     </Badge>
                   ) : null}
                 </div>
-                <p
-                  className={`mt-2 text-sm leading-relaxed ${
-                    isPopular ? 'text-neutral-300' : 'text-slate-500'
-                  }`}
-                >
+                <p className="mt-2 text-sm leading-relaxed text-slate-500">
                   {plan.tagline}
                 </p>
 
                 {/* Odometer Price Display */}
-                <div className="mt-6 border-y border-current/10 py-5">
+                <div className="mt-6 border-y border-neutral-200 py-5">
                   <div className="flex items-baseline gap-1.5">
                     <NumberRoll
                       value={formatIDR(displayPrice)}
-                      className={`text-3xl font-extrabold tracking-tight ${
-                        isPopular ? 'text-signal-500' : 'text-navy-900'
-                      }`}
+                      className="text-3xl font-extrabold tracking-tight text-navy-900"
                     />
-                    <span
-                      className={`font-lab text-xs ${
-                        isPopular ? 'text-neutral-300' : 'text-slate-500'
-                      }`}
-                    >
+                    <span className="font-lab text-xs text-slate-500">
                       /{cycle === 'yearly' ? 'yr' : 'mo'}
                     </span>
                   </div>
-                  <p
-                    className={`mt-1.5 font-lab text-xs ${
-                      isPopular ? 'text-neutral-300' : 'text-slate-500'
-                    }`}
-                  >
+                  <p className="mt-1.5 font-lab text-xs text-slate-500">
                     {cycle === 'yearly'
                       ? `≈ ${formatIDR(perMonthEquivalent)}/mo · Save ${formatIDR(savings)}`
                       : `Or ${formatIDR(plan.yearlyPriceIdr)}/yr (2 months free)`}
@@ -131,33 +117,25 @@ export function PricingSection({
                 <div className="mt-5 grid grid-cols-2 gap-2.5">
                   <div
                     className={`rounded-[12px] p-3 ${
-                      isPopular ? 'bg-navy-700/80' : 'bg-cloud-50'
+                      isPopular ? 'bg-signal-100/70' : 'bg-cloud-50'
                     }`}
                   >
-                    <p
-                      className={`font-lab text-[10px] uppercase tracking-wider ${
-                        isPopular ? 'text-neutral-300' : 'text-slate-500'
-                      }`}
-                    >
+                    <p className="font-lab text-[10px] uppercase tracking-wider text-slate-500">
                       Room Quota
                     </p>
-                    <p className="mt-0.5 font-lab text-sm font-bold">
+                    <p className="mt-0.5 font-lab text-sm font-bold text-navy-900">
                       {plan.includedMeetingHours} h / mo
                     </p>
                   </div>
                   <div
                     className={`rounded-[12px] p-3 ${
-                      isPopular ? 'bg-navy-700/80' : 'bg-cloud-50'
+                      isPopular ? 'bg-signal-100/70' : 'bg-cloud-50'
                     }`}
                   >
-                    <p
-                      className={`font-lab text-[10px] uppercase tracking-wider ${
-                        isPopular ? 'text-neutral-300' : 'text-slate-500'
-                      }`}
-                    >
+                    <p className="font-lab text-[10px] uppercase tracking-wider text-slate-500">
                       Mail Scans
                     </p>
-                    <p className="mt-0.5 font-lab text-sm font-bold">
+                    <p className="mt-0.5 font-lab text-sm font-bold text-navy-900">
                       {plan.includedScans === null ? 'Unlimited' : `${plan.includedScans} / mo`}
                     </p>
                   </div>
@@ -167,14 +145,8 @@ export function PricingSection({
                 <ul className="mt-5 space-y-2.5 text-sm">
                   {(compact ? plan.features.slice(0, 4) : plan.features).map((feat) => (
                     <li key={feat} className="flex items-start gap-2.5">
-                      <Check
-                        className={`mt-0.5 h-4 w-4 shrink-0 ${
-                          isPopular ? 'text-signal-500' : 'text-success'
-                        }`}
-                      />
-                      <span className={isPopular ? 'text-neutral-200' : 'text-navy-900'}>
-                        {feat}
-                      </span>
+                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-success" />
+                      <span className="text-navy-900">{feat}</span>
                     </li>
                   ))}
                 </ul>
@@ -183,7 +155,7 @@ export function PricingSection({
               <div className="mt-7">
                 <Button
                   asChild
-                  variant={isPopular ? 'primary' : 'dark'}
+                  variant={isPopular ? 'primary' : 'outline'}
                   size="lg"
                   className="w-full"
                 >

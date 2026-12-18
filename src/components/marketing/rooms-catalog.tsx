@@ -29,12 +29,16 @@ const ROOM_IMAGE_MAP: Record<Room['imageVariant'], string> = {
 export function RoomsCatalog({
   entries,
   locations,
+  initialLocation = 'all',
+  initialMinCapacity = 0,
 }: {
   entries: RoomCatalogEntry[];
   locations: Location[];
+  initialLocation?: string;
+  initialMinCapacity?: number;
 }) {
-  const [locationFilter, setLocationFilter] = React.useState<string>('all');
-  const [minCapacity, setMinCapacity] = React.useState<number>(0);
+  const [locationFilter, setLocationFilter] = React.useState<string>(initialLocation);
+  const [minCapacity, setMinCapacity] = React.useState<number>(initialMinCapacity);
   const [maxPrice, setMaxPrice] = React.useState<number>(1_000_000);
   const [amenityQuery, setAmenityQuery] = React.useState<string>('all');
   const [availableNowOnly, setAvailableNowOnly] = React.useState<boolean>(false);

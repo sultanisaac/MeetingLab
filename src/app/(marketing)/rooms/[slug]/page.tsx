@@ -77,27 +77,27 @@ export default async function RoomDetailPage({
 
   return (
     <div className="bg-cloud-50 pb-20">
-      {/* Header Band */}
-      <div className="bg-navy-800 py-10 text-neutral-0">
+      {/* Crisp Light Architectural Header Band */}
+      <div className="border-b border-neutral-200 bg-blueprint-light py-10 text-navy-900">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <Link
             href="/rooms"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-300 hover:text-signal-500"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-steel-600 hover:text-navy-900"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to all 14 rooms
           </Link>
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
-            <Badge variant="signalDark" className="font-lab">
+            <Badge variant="signal" className="font-lab">
               {room.code}
             </Badge>
-            <Badge variant="neutralDark">{location?.name}</Badge>
-            <Badge variant="neutralDark">
+            <Badge variant="neutral">{location?.name}</Badge>
+            <Badge variant="neutral">
               <Users className="h-3 w-3" /> Up to {room.capacity} pax
             </Badge>
           </div>
-          <h1 className="mt-3 text-h1 text-neutral-0">{room.name}</h1>
-          <p className="mt-2 max-w-2xl text-base text-neutral-200">{room.description}</p>
+          <h1 className="mt-3 text-h1 text-navy-900">{room.name}</h1>
+          <p className="mt-2 max-w-2xl text-base text-slate-500">{room.description}</p>
         </div>
       </div>
 
@@ -133,15 +133,17 @@ export default async function RoomDetailPage({
             </div>
           </div>
 
-          {/* Mini Floorplan Highlight */}
-          <div className="rounded-[22px] border border-neutral-200 bg-navy-950 p-6 text-neutral-0">
+          {/* Mini Floorplan Highlight (Light Drafting Style) */}
+          <div className="rounded-[22px] border border-neutral-200 bg-neutral-0 p-6 text-navy-900">
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="font-lab text-xs font-bold uppercase tracking-wider text-signal-500">
+              <h2 className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
                 FLOOR POSITION · {location?.floorLabel}
               </h2>
-              <span className="font-lab text-xs text-neutral-300">{room.floorPosition.zone}</span>
+              <span className="rounded-full bg-signal-100 px-2.5 py-0.5 font-lab text-[11px] font-bold text-ink">
+                {room.floorPosition.zone}
+              </span>
             </div>
-            <div className="aspect-[16/9] w-full rounded-[14px] border border-line-400/50 bg-navy-900 p-2">
+            <div className="aspect-[16/9] w-full rounded-[14px] border border-neutral-200 bg-cloud-50 p-2">
               <svg viewBox="0 0 100 100" className="h-full w-full">
                 {siblingRooms.map((r) => {
                   const isCurrent = r.id === room.id;
@@ -153,15 +155,14 @@ export default async function RoomDetailPage({
                         width={r.floorPosition.w}
                         height={r.floorPosition.h}
                         rx="2"
-                        fill={isCurrent ? '#FDC417' : '#253746'}
-                        fillOpacity={isCurrent ? 0.28 : 0.85}
-                        stroke={isCurrent ? '#FDC417' : '#596772'}
-                        strokeWidth={isCurrent ? 1 : 0.5}
+                        fill={isCurrent ? '#FFF4CC' : '#FFFFFF'}
+                        stroke={isCurrent ? '#E5AE0A' : '#CED4DA'}
+                        strokeWidth={isCurrent ? 1 : 0.6}
                       />
                       <text
                         x={r.floorPosition.x + 2}
                         y={r.floorPosition.y + 6}
-                        fill={isCurrent ? '#FDC417' : '#ADB5BD'}
+                        fill={isCurrent ? '#0D1318' : '#495057'}
                         fontSize="2.7"
                         fontFamily="monospace"
                         fontWeight="700"
@@ -174,14 +175,14 @@ export default async function RoomDetailPage({
               </svg>
             </div>
             {location ? (
-              <div className="mt-4 flex flex-wrap gap-3 text-xs text-neutral-300">
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="h-3.5 w-3.5 text-signal-500" />
+              <div className="mt-4 flex flex-wrap gap-3 text-xs text-slate-500">
+                <span className="inline-flex items-center gap-1.5 font-medium text-navy-900">
+                  <MapPin className="h-3.5 w-3.5 text-steel-600" />
                   {location.buildingName}, {location.streetAddress}
                 </span>
                 {location.transit.map((t) => (
                   <span key={t.station} className="inline-flex items-center gap-1 font-lab">
-                    <TrainFront className="h-3.5 w-3.5 text-signal-500" />
+                    <TrainFront className="h-3.5 w-3.5 text-steel-600" />
                     {t.station} ({t.walkMinutes}m)
                   </span>
                 ))}

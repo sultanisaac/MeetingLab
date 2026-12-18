@@ -68,13 +68,13 @@ export default async function VirtualOfficePage() {
 
   return (
     <>
-      <section className="bg-navy-800 py-16 text-neutral-0 sm:py-22">
+      <section className="border-b border-neutral-200 bg-blueprint-light py-14 text-navy-900 sm:py-18">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <Badge variant="signalDark">VIRTUAL OFFICE · JAKARTA PUSAT</Badge>
-          <h1 className="mt-4 max-w-3xl text-h1 text-neutral-0">
+          <Badge variant="signal">VIRTUAL OFFICE · JAKARTA PUSAT</Badge>
+          <h1 className="mt-4 max-w-3xl text-h1 text-navy-900">
             A flagship Central Jakarta address engineered like SaaS
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-neutral-200 sm:text-lg">
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-500 sm:text-lg">
             Skip multi-year office leases and opaque reception desks. Get an instant Menteng, Kebon
             Sirih, or Thamrin address with real-time mail notifications, domicile documentation, and
             included boardroom hours.
@@ -86,7 +86,7 @@ export default async function VirtualOfficePage() {
                 <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
-            <Button asChild size="lg" variant="outlineDark">
+            <Button asChild size="lg" variant="outline">
               <Link href="/contact">Schedule address consultation</Link>
             </Button>
           </div>
@@ -112,7 +112,7 @@ export default async function VirtualOfficePage() {
                   key={item.title}
                   className="rounded-[20px] border border-neutral-200 bg-neutral-0 p-6"
                 >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-navy-800 text-signal-500">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-signal-100 text-ink">
                     <Icon className="h-5 w-5" />
                   </span>
                   <h3 className="mt-4 text-lg font-bold text-navy-900">{item.title}</h3>
@@ -122,31 +122,31 @@ export default async function VirtualOfficePage() {
             })}
           </div>
 
-          {/* PT / CV Setup Add-on Card */}
-          <div className="mt-12 rounded-[24px] border border-signal-500/50 bg-navy-800 p-6 text-neutral-0 sm:p-8">
+          {/* PT / CV Setup Add-on Card (Crisp Light Accent Card) */}
+          <div className="mt-12 rounded-[24px] border-2 border-signal-500 bg-neutral-0 p-6 text-navy-900 shadow-[var(--shadow-floating)] sm:p-8">
             <div className="grid items-center gap-6 lg:grid-cols-12">
               <div className="lg:col-span-8">
-                <Badge variant="signalDark">OPTIONAL LEGAL ADD-ON</Badge>
-                <h3 className="mt-3 text-h2 text-neutral-0">
+                <Badge variant="signal">OPTIONAL LEGAL ADD-ON</Badge>
+                <h3 className="mt-3 text-h2 text-navy-900">
                   PT / CV Establishment + Virtual Office Bundle
                 </h3>
-                <p className="mt-2 text-sm leading-relaxed text-neutral-200">
+                <p className="mt-2 text-sm leading-relaxed text-slate-500">
                   Launching a new entity in Jakarta? Pair any yearly Virtual Office tier with our
                   notary partner bundle covering Deed of Establishment (Akta Pendirian), SK
                   Kemenkumham, Company NPWP, and OSS RBA NIB issuance.
                 </p>
-                <div className="mt-4 flex flex-wrap gap-4 text-xs text-neutral-200">
-                  <span className="inline-flex items-center gap-1.5">
-                    <Check className="h-4 w-4 text-signal-500" />
-                    PT Lokal Setup: <strong className="font-lab text-signal-500">Rp 4.900.000</strong>
+                <div className="mt-4 flex flex-wrap gap-4 text-xs text-navy-900">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-cloud-50 px-3 py-1 border border-neutral-200">
+                    <Check className="h-3.5 w-3.5 text-success" />
+                    PT Lokal Setup: <strong className="font-lab">Rp 4.900.000</strong>
                   </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Check className="h-4 w-4 text-signal-500" />
-                    CV Establishment: <strong className="font-lab text-signal-500">Rp 2.750.000</strong>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-cloud-50 px-3 py-1 border border-neutral-200">
+                    <Check className="h-3.5 w-3.5 text-success" />
+                    CV Establishment: <strong className="font-lab">Rp 2.750.000</strong>
                   </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Check className="h-4 w-4 text-signal-500" />
-                    PKP Activation Assist: <strong className="font-lab text-signal-500">Rp 1.850.000</strong>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-cloud-50 px-3 py-1 border border-neutral-200">
+                    <Check className="h-3.5 w-3.5 text-success" />
+                    PKP Activation Assist: <strong className="font-lab">Rp 1.850.000</strong>
                   </span>
                 </div>
               </div>
@@ -157,7 +157,7 @@ export default async function VirtualOfficePage() {
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 </Button>
-                <span className="font-lab text-[11px] text-neutral-300">
+                <span className="font-lab text-[11px] text-slate-500">
                   Typical turnaround: 5–7 working days
                 </span>
               </div>
@@ -166,7 +166,7 @@ export default async function VirtualOfficePage() {
         </div>
       </section>
 
-      <section className="bg-mist-100 py-16 sm:py-20">
+      <section className="border-t border-neutral-200 bg-neutral-0 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mx-auto mb-8 max-w-2xl text-center">
             <h2 className="text-h2 text-navy-900">Compare Virtual Office tiers</h2>
@@ -180,4 +180,3 @@ export default async function VirtualOfficePage() {
     </>
   );
 }
-

@@ -17,7 +17,12 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default async function RoomsPage() {
+export default async function RoomsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ location?: string; capacity?: string }>;
+}) {
+  const query = await searchParams;
   const repos = await getRepositories();
   const todayWib = getJakartaNowParts().dateWib;
   const [locations, rooms, todayBookings] = await Promise.all([
@@ -53,27 +58,38 @@ export default async function RoomsPage() {
       }),
   );
 
+  const initialLocation =
+    query.location && locations.some((l) => l.id === query.location)
+      ? query.location
+      : 'all';
+  const parsedCap = Number(query.capacity ?? 0);
+  const initialMinCapacity = Number.isFinite(parsedCap) && parsedCap > 0 ? parsedCap : 0;
+
   return (
     <>
-      <section className="bg-navy-800 py-14 text-neutral-0 sm:py-18">
+      <section className="border-b border-neutral-200 bg-blueprint-light py-12 text-navy-900 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <Badge variant="signalDark">14 ROOMS · 3 CENTRAL JAKARTA HUBS</Badge>
-          <h1 className="mt-4 text-h1 text-neutral-0">
+          <Badge variant="signal">14 ROOMS · 3 CENTRAL JAKARTA HUBS</Badge>
+          <h1 className="mt-4 text-h1 text-navy-900">
             Book meeting rooms by the hour in WIB
           </h1>
-          <p className="mt-3 max-w-2xl text-base text-neutral-200">
+          <p className="mt-3 max-w-2xl text-base text-slate-500">
             30-minute granularity, 1-hour minimum, instant Xendit payment, and automatic 20% member
             savings for Virtual Office tenants.
           </p>
         </div>
       </section>
 
-      <section className="bg-cloud-50 py-12 sm:py-16">
+      <section className="bg-cloud-50 py-10 sm:py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <RoomsCatalog entries={entries} locations={locations} />
+          <RoomsCatalog
+            entries={entries}
+            locations={locations}
+            initialLocation={initialLocation}
+            initialMinCapacity={initialMinCapacity}
+          />
         </div>
       </section>
     </>
   );
 }
-

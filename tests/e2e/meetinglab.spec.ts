@@ -204,6 +204,18 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
     await page.getByTestId('demo-inbox-trigger').click();
     await expect(page.getByText('MeetingLab Demo Inbox')).toBeVisible();
 
+    // Verify vOffice-style Hero Search Bar & live Google Maps embed on desktop
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/');
+    await expect(page.getByTestId('jakarta-google-map')).toBeVisible();
+    const heroSearch = page.getByTestId('hero-workspace-search');
+    await expect(heroSearch).toBeVisible();
+    await page.getByTestId('hero-tab-virtual_office').click();
+    await page.getByTestId('hero-tab-rooms').click();
+    await heroSearch.getByLabel('Central Jakarta Hub').selectOption('loc-menteng');
+    await page.getByTestId('hero-search-submit').click();
+    await expect(page).toHaveURL(/\/rooms\?location=loc-menteng/);
+
     expect(consoleErrors, `Unexpected console/page errors: ${consoleErrors.join(' | ')}`).toEqual(
       [],
     );

@@ -2,7 +2,6 @@
   "name": "meetinglab",
   "version": "1.0.0",
   "private": true,
-  "packageManager": "pnpm@12.30.1",
   "description": "MeetingLab — Virtual Office & Meeting Room SaaS Demo for Central Jakarta",
   "scripts": {
     "dev": "next dev",

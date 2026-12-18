@@ -20,7 +20,7 @@ export default async function PlanCheckoutPage({
   searchParams,
 }: {
   params: Promise<{ planId: string }>;
-  searchParams: Promise<{ cycle?: string; payment?: string }>;
+  searchParams: Promise<{ cycle?: string; payment?: string; location?: string }>;
 }) {
   const [{ planId }, query] = await Promise.all([params, searchParams]);
   const [config, repos, auth] = await Promise.all([
@@ -36,6 +36,10 @@ export default async function PlanCheckoutPage({
   if (!plan) notFound();
 
   const initialCycle: BillingCycle = query.cycle === 'yearly' ? 'yearly' : 'monthly';
+  const defaultLocationId =
+    query.location && locations.some((l) => l.id === query.location)
+      ? query.location
+      : (auth?.company?.addressLocationId ?? 'loc-kebon-sirih');
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -51,7 +55,7 @@ export default async function PlanCheckoutPage({
           isAuthenticated={Boolean(auth)}
           defaultCompanyName={auth?.company?.name ?? ''}
           defaultNpwp={auth?.company?.npwp ?? ''}
-          defaultLocationId={auth?.company?.addressLocationId ?? 'loc-kebon-sirih'}
+          defaultLocationId={defaultLocationId}
           paymentFailed={query.payment === 'failed'}
         />
       </main>

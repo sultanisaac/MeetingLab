@@ -30,13 +30,13 @@ export default async function PricingPage() {
 
   return (
     <>
-      <section className="bg-navy-800 py-14 text-neutral-0 sm:py-18">
+      <section className="border-b border-neutral-200 bg-blueprint-light py-14 text-navy-900 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 text-center sm:px-6">
-          <Badge variant="signalDark">TRANSPARENT IDR PRICING · NO HIDDEN FEES</Badge>
-          <h1 className="mx-auto mt-4 max-w-3xl text-h1 text-neutral-0">
+          <Badge variant="signal">TRANSPARENT IDR PRICING · NO HIDDEN FEES</Badge>
+          <h1 className="mx-auto mt-4 max-w-3xl text-h1 text-navy-900">
             SaaS pricing for Jakarta&apos;s sharpest workspace
           </h1>
-          <p className="mx-auto mt-3 max-w-2xl text-base text-neutral-200">
+          <p className="mx-auto mt-3 max-w-2xl text-base text-slate-500">
             Toggle Monthly or Yearly (2 months free), compare included meeting hours and mail scans,
             and check out instantly with Xendit.
           </p>

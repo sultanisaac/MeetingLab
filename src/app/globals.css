@@ -109,12 +109,20 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle technical blueprint grid background helper */
+/* Subtle technical blueprint grid background helpers */
 .bg-blueprint-dark {
   background-color: var(--color-navy-800);
   background-image:
     linear-gradient(to right, rgba(89, 103, 114, 0.22) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(89, 103, 114, 0.22) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.bg-blueprint-light {
+  background-color: var(--color-neutral-0);
+  background-image:
+    linear-gradient(to right, rgba(206, 212, 218, 0.36) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(206, 212, 218, 0.36) 1px, transparent 1px);
   background-size: 48px 48px;
 }
 

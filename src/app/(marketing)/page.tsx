@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   ArrowRight,
   Building2,
@@ -11,7 +10,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { computeDailyAvailability, findNextAvailableHourLabel } from '@/domain/availability';
-import { getJakartaNowParts } from '@/domain/format';
+import { formatIDR, getJakartaNowParts } from '@/domain/format';
 import { getDictionary } from '@/i18n';
 import { getRepositories } from '@/server/repositories';
 import { getAppConfig } from '@/server/config';
@@ -26,7 +25,6 @@ import {
 import {
   BlueprintGrid,
   CountUpStat,
-  MagneticWrap,
   MailDropBadge,
   SignalPulse,
 } from '@/components/motion/blueprint-signal';
@@ -34,6 +32,8 @@ import {
   LiveFloorplanHero,
   type FloorplanRoomNode,
 } from '@/components/motion/live-floorplan-hero';
+import { HeroSearchBar } from '@/components/marketing/hero-search-bar';
+import { JakartaGoogleMap } from '@/components/marketing/jakarta-google-map';
 import { LiveAvailabilityWidget } from '@/components/marketing/live-availability-widget';
 import { PricingSection } from '@/components/marketing/pricing-section';
 import { PortalPreviewMock } from '@/components/marketing/portal-preview-mock';
@@ -86,7 +86,7 @@ export default async function HomePage() {
     }),
   );
 
-  // Initial availability for the Home Live Availability Widget (default: Boardroom B Meridian)
+  // Initial availability for the Live Availability Preview Widget
   const defaultPreviewRoom = rooms.find((r) => r.id === 'room-kbs-03') ?? rooms[0];
   const initialRoomBookings = todayBookings
     .filter((b) => b.roomId === defaultPreviewRoom.id && activeStatuses.has(b.status))
@@ -123,6 +123,7 @@ export default async function HomePage() {
   };
 
   const serviceIcons = [Building2, CalendarClock, MailCheck];
+  const serviceStartingPrices = ['From Rp 350.000/mo', 'From Rp 90.000/h', 'Included in all plans'];
 
   return (
     <>
@@ -131,77 +132,102 @@ export default async function HomePage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
 
-      {/* 1. HERO SECTION (DEEP NAVY + BLUEPRINT GRID + LIVE FLOORPLAN) */}
-      <section className="relative overflow-hidden bg-navy-800 text-neutral-0">
-        <BlueprintGrid />
-        <div className="relative mx-auto max-w-7xl px-4 pb-16 pt-12 sm:px-6 sm:pb-24 sm:pt-16 lg:pt-20">
-          <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
-            {/* Hero Copy */}
-            <div className="lg:col-span-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-line-400/70 bg-navy-950/75 px-3.5 py-1.5">
-                <SignalPulse size="xs" />
-                <span className="font-lab text-[11px] font-semibold tracking-wider text-signal-500">
-                  {copy.hero.eyebrow}
-                </span>
-              </div>
+      {/* 1. BRIGHT, AIRY vOFFICE-STYLE HERO + FLOATING WORKSPACE SEARCH BAR + LIGHT FLOORPLAN */}
+      <section className="relative overflow-hidden border-b border-neutral-200 bg-neutral-0 text-navy-900">
+        <BlueprintGrid variant="light" />
+        <div className="relative mx-auto max-w-7xl px-4 pb-14 pt-10 sm:px-6 sm:pb-20 sm:pt-14 lg:pt-16">
+          {/* Top Centered/Editorial Hero Heading + Search Finder */}
+          <div className="mx-auto max-w-4xl text-center">
+            <div className="inline-flex items-center gap-2 rounded-full border border-signal-500/50 bg-signal-100 px-3.5 py-1.5">
+              <SignalPulse size="xs" />
+              <span className="font-lab text-[11px] font-bold tracking-wider text-ink">
+                {copy.hero.eyebrow}
+              </span>
+            </div>
 
-              <h1 className="mt-5 text-display text-neutral-0">{copy.hero.headline}</h1>
+            <h1 className="mt-5 text-display text-navy-900">{copy.hero.headline}</h1>
 
-              <p className="mt-5 max-w-xl text-base leading-relaxed text-neutral-200 sm:text-lg">
-                {copy.hero.subheadline}
+            <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-500 sm:text-lg">
+              {copy.hero.subheadline}
+            </p>
+          </div>
+
+          {/* Prominent Floating vOffice-Style Search Bar */}
+          <div className="mx-auto mt-8 max-w-5xl">
+            <HeroSearchBar
+              locations={locations}
+              rooms={rooms}
+              plans={plans}
+              todayWib={todayWib}
+            />
+          </div>
+
+          {/* Light Interactive Blueprint Showcase Row right below Search */}
+          <div className="mt-10 grid items-center gap-8 lg:grid-cols-12">
+            <div className="space-y-5 lg:col-span-5">
+              <Badge variant="steel" className="font-lab">
+                LIVE WORKSPACE TELEMETRY · WIB
+              </Badge>
+              <h2 className="text-h2 text-navy-900">
+                Inspect rooms live on our Kebon Sirih floorplan
+              </h2>
+              <p className="text-sm leading-relaxed text-slate-500">
+                Hover or tap any suite on the blueprint to inspect capacity, hourly IDR pricing,
+                and the next available WIB time slot—then lock your hours in 60 seconds with
+                zero double-booking.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3.5">
-                <MagneticWrap>
-                  <Button asChild size="lg" variant="primary" className="shadow-[var(--shadow-floating)]">
-                    <Link href="/book">
-                      {copy.hero.primaryCta}
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  </Button>
-                </MagneticWrap>
-                <Button asChild size="lg" variant="outlineDark">
+              <ul className="space-y-2.5 text-sm font-medium text-navy-900">
+                <li className="flex items-center gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+                  Instant Xendit QRIS, Virtual Account &amp; e-Wallet settlement
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+                  20% automatic member discount + included monthly hours
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-success" />
+                  10-minute exclusive slot lock during checkout
+                </li>
+              </ul>
+
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <Button asChild size="lg" variant="primary">
+                  <Link href="/book">
+                    {copy.hero.primaryCta}
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+                <Button asChild size="lg" variant="outline">
                   <Link href="/pricing">{copy.hero.secondaryCta}</Link>
                 </Button>
               </div>
-
-              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-neutral-300">
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-signal-500" />
-                  Instant Xendit QRIS & VA
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-signal-500" />
-                  20% member rate on rooms
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-signal-500" />
-                  10-min checkout slot lock
-                </span>
-              </div>
             </div>
 
-            {/* Interactive Blueprint Floorplan Hero */}
-            <div className="lg:col-span-6">
+            <div className="lg:col-span-7">
               <LiveFloorplanHero rooms={floorplanNodes} />
             </div>
           </div>
         </div>
       </section>
 
-      {/* 2. TRUST STATS STRIP (NAVY-950) */}
-      <section className="border-y border-line-400/40 bg-navy-950 text-neutral-0">
+      {/* 2. CLEAN LIGHT TRUST STATS STRIP (CLOUD-50) */}
+      <section className="border-b border-neutral-200 bg-cloud-50 text-navy-900">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-6 px-4 py-8 sm:px-6 lg:grid-cols-4">
           {copy.stats.map((stat) => (
-            <div key={stat.label} className="border-l border-line-400/40 pl-4 first:border-l-0 first:pl-0">
-              <p className="text-2xl font-extrabold text-signal-500 sm:text-3xl">
+            <div
+              key={stat.label}
+              className="border-l border-neutral-300/80 pl-4 first:border-l-0 first:pl-0"
+            >
+              <p className="text-2xl font-extrabold text-navy-900 sm:text-3xl">
                 <CountUpStat
                   target={stat.value}
                   suffix={stat.suffix}
                   decimals={Number.isInteger(stat.value) ? 0 : 1}
                 />
               </p>
-              <p className="mt-1 text-xs font-medium text-neutral-300 sm:text-sm">
+              <p className="mt-1 text-xs font-medium text-slate-500 sm:text-sm">
                 {stat.label}
               </p>
             </div>
@@ -209,16 +235,24 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 3. THREE CORE SERVICES (LIGHT CLOUD-50) */}
-      <section className="bg-cloud-50 py-16 sm:py-22">
+      {/* 3. THREE CORE SERVICES — BRIGHT MARKETPLACE CARDS (WHITE) */}
+      <section className="bg-neutral-0 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <div className="max-w-2xl">
-            <span className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
-              OPERATING SYSTEM FOR CENTRAL JAKARTA COMPANIES
-            </span>
-            <h2 className="mt-2 text-h2 text-navy-900">
-              Three workspace pillars, engineered to run from one login
-            </h2>
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="max-w-2xl">
+              <span className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
+                WORKSPACE SOLUTIONS · JAKARTA PUSAT
+              </span>
+              <h2 className="mt-2 text-h2 text-navy-900">
+                Three workspace pillars, engineered to run from one login
+              </h2>
+            </div>
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/virtual-office">
+                Compare all solutions
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
           </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
@@ -227,15 +261,15 @@ export default async function HomePage() {
               return (
                 <div
                   key={service.code}
-                  className="flex flex-col justify-between rounded-[22px] border border-neutral-200 bg-neutral-0 p-6 sm:p-7"
+                  className="group flex flex-col justify-between rounded-[22px] border border-neutral-200 bg-neutral-0 p-6 transition-all hover:border-signal-500 hover:shadow-[var(--shadow-floating)] sm:p-7"
                 >
                   <div>
                     <div className="flex items-center justify-between">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-navy-800 text-signal-500">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-signal-100 text-ink">
                         <Icon className="h-5 w-5" />
                       </span>
-                      <span className="font-lab text-xs font-bold text-neutral-500">
-                        {service.code}
+                      <span className="rounded-full bg-cloud-50 px-2.5 py-1 font-lab text-[11px] font-bold text-steel-600 border border-neutral-200">
+                        {serviceStartingPrices[idx]}
                       </span>
                     </div>
                     <h3 className="mt-5 text-h3 text-navy-900">{service.title}</h3>
@@ -245,7 +279,7 @@ export default async function HomePage() {
                   </div>
                   <Link
                     href={service.href}
-                    className="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-steel-600 transition-colors hover:text-navy-900"
+                    className="mt-6 inline-flex items-center gap-1.5 text-sm font-bold text-steel-600 transition-colors group-hover:text-navy-900"
                   >
                     {service.cta}
                     <ArrowRight className="h-4 w-4" />
@@ -257,37 +291,37 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 4. HOW IT WORKS — 4 ANIMATED STEPS (DEEP NAVY-700) */}
-      <section className="bg-navy-700 py-16 text-neutral-0 sm:py-22">
+      {/* 4. HOW IT WORKS — 4 CLEAN LIGHT STEPS (CLOUD-50) */}
+      <section className="border-y border-neutral-200 bg-cloud-50 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
             <div className="max-w-2xl">
-              <span className="font-lab text-xs font-bold uppercase tracking-wider text-signal-500">
-                THE MEETINGLAB EXPERIMENT
+              <span className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
+                HOW MEETINGLAB WORKS
               </span>
-              <h2 className="mt-2 text-h2 text-neutral-0">
-                From plan selection to live mail alerts in four disciplined steps
+              <h2 className="mt-2 text-h2 text-navy-900">
+                From plan selection to live mail alerts in four simple steps
               </h2>
             </div>
-            <MailDropBadge count={3} label="Live Mail Drop Signal" dark />
+            <MailDropBadge count={3} label="Live Mail Drop Signal" dark={false} />
           </div>
 
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {copy.howItWorks.map((item) => (
               <div
                 key={item.step}
-                className="relative rounded-[20px] border border-line-400/60 bg-navy-800/80 p-6"
+                className="relative rounded-[20px] border border-neutral-200 bg-neutral-0 p-6"
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-lab text-2xl font-extrabold text-signal-500">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-[10px] bg-signal-100 font-lab text-sm font-extrabold text-ink">
                     {item.step}
                   </span>
-                  <span className="rounded-full border border-line-400/70 bg-navy-950 px-2.5 py-0.5 font-lab text-[10px] font-bold tracking-wider text-neutral-200">
+                  <span className="rounded-full border border-neutral-200 bg-cloud-50 px-2.5 py-0.5 font-lab text-[10px] font-bold tracking-wider text-steel-600">
                     {item.code}
                   </span>
                 </div>
-                <h3 className="mt-4 text-lg font-bold text-neutral-0">{item.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-neutral-300">
+                <h3 className="mt-4 text-lg font-bold text-navy-900">{item.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-slate-500">
                   {item.description}
                 </p>
               </div>
@@ -296,8 +330,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 5. LIVE AVAILABILITY PREVIEW WIDGET (LIGHT MIST-100) */}
-      <section className="bg-mist-100 py-16 sm:py-22">
+      {/* 5. LIVE AVAILABILITY PREVIEW WIDGET (WHITE) */}
+      <section className="bg-neutral-0 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <LiveAvailabilityWidget
             rooms={rooms}
@@ -309,16 +343,16 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 6. THREE CENTRAL JAKARTA LOCATIONS (LIGHT CLOUD-50) */}
-      <section className="bg-cloud-50 py-16 sm:py-22">
+      {/* 6. THREE CENTRAL JAKARTA LOCATIONS — vOFFICE DIRECTORY STYLE (CLOUD-50) */}
+      <section className="border-y border-neutral-200 bg-cloud-50 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <span className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
-                JAKARTA PUSAT FOOTPRINT
+                JAKARTA PUSAT LOCATIONS
               </span>
               <h2 className="mt-2 text-h2 text-navy-900">
-                Three transit-linked Central Jakarta addresses
+                Three transit-linked Central Jakarta business addresses
               </h2>
             </div>
             <Button variant="outline" asChild>
@@ -330,33 +364,32 @@ export default async function HomePage() {
           </div>
 
           <div className="mt-10 grid gap-6 lg:grid-cols-12">
-            <div className="overflow-hidden rounded-[22px] border border-neutral-200 bg-navy-950 lg:col-span-5">
-              <div className="relative h-64 w-full lg:h-full">
-                <Image
-                  src="/images/jakarta-map.svg"
-                  alt="Central Jakarta transit map showing MeetingLab Menteng, Kebon Sirih, and Thamrin hubs"
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 42vw"
-                  className="object-cover"
-                />
-              </div>
+            <div className="lg:col-span-5">
+              <JakartaGoogleMap
+                locations={locations}
+                heightClass="min-h-[340px] sm:min-h-[380px] lg:min-h-[420px]"
+              />
             </div>
 
             <div className="grid gap-4 lg:col-span-7">
               {locations.map((loc) => {
-                const count = rooms.filter((r) => r.locationId === loc.id).length;
+                const hubRooms = rooms.filter((r) => r.locationId === loc.id);
+                const lowestRate = Math.min(...hubRooms.map((r) => r.hourlyRateIdr));
                 return (
                   <div
                     key={loc.id}
-                    className="flex flex-col justify-between gap-4 rounded-[20px] border border-neutral-200 bg-neutral-0 p-5 sm:flex-row sm:items-center"
+                    className="flex flex-col justify-between gap-4 rounded-[20px] border border-neutral-200 bg-neutral-0 p-5 transition-colors hover:border-signal-500 sm:flex-row sm:items-center"
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-lg font-bold text-navy-900">{loc.name}</h3>
-                        <Badge variant="signal">{count} rooms</Badge>
+                        <Badge variant="signal">{hubRooms.length} rooms</Badge>
+                        <span className="font-lab text-xs font-semibold text-steel-600">
+                          from {formatIDR(lowestRate)}/h
+                        </span>
                       </div>
-                      <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-steel-600">
-                        <MapPin className="h-3.5 w-3.5 shrink-0" />
+                      <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500">
+                        <MapPin className="h-3.5 w-3.5 shrink-0 text-steel-600" />
                         {loc.buildingName} · {loc.streetAddress}
                       </p>
                       <div className="mt-2.5 flex flex-wrap gap-2">
@@ -382,8 +415,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 7. PRICING TEASER WITH ODOMETER ROLL (LIGHT MIST-100) */}
-      <section className="bg-mist-100 py-16 sm:py-22">
+      {/* 7. PRICING TEASER WITH ODOMETER ROLL (WHITE) */}
+      <section className="bg-neutral-0 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mx-auto max-w-2xl text-center">
             <span className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
@@ -404,34 +437,34 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 8. PORTAL PREVIEW MOCK (DEEP NAVY-800) */}
-      <section className="bg-navy-800 py-16 text-neutral-0 sm:py-22">
+      {/* 8. ONE FOCUSED PORTAL SHOWCASE BAND (CLOUD-50 WRAPPER + COMPACT NAVY DEVICE FRAME) */}
+      <section className="border-y border-neutral-200 bg-cloud-50 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mb-10 max-w-2xl">
-            <span className="font-lab text-xs font-bold uppercase tracking-wider text-signal-500">
+            <span className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
               TENANT PORTAL PREVIEW
             </span>
-            <h2 className="mt-2 text-h2 text-neutral-0">
+            <h2 className="mt-2 text-h2 text-navy-900">
               Your mailroom, booking quota, and Xendit invoices in one command view
             </h2>
-            <p className="mt-2.5 text-sm text-neutral-300">
-              Try triggering a live mail drop below—or sign in with one click using our demo tenant
-              account to interact with the real portal.
+            <p className="mt-2.5 text-sm text-slate-500">
+              Try triggering a live mail drop inside the preview below—or sign in with one click
+              using our demo tenant account to explore the live portal.
             </p>
           </div>
           <PortalPreviewMock />
         </div>
       </section>
 
-      {/* 9. TESTIMONIALS & FAQ (LIGHT CLOUD-50) */}
-      <section className="bg-cloud-50 py-16 sm:py-22">
+      {/* 9. TESTIMONIALS & FAQ (WHITE) */}
+      <section className="bg-neutral-0 py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="max-w-2xl">
             <span className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
               BUILT FOR JAKARTA OPERATORS
             </span>
             <h2 className="mt-2 text-h2 text-navy-900">
-              Why founders & legal ops move to MeetingLab
+              Why founders &amp; legal ops move to MeetingLab
             </h2>
           </div>
 
@@ -439,10 +472,10 @@ export default async function HomePage() {
             {copy.testimonials.map((item) => (
               <figure
                 key={item.author}
-                className="flex flex-col justify-between rounded-[20px] border border-neutral-200 bg-neutral-0 p-6"
+                className="flex flex-col justify-between rounded-[20px] border border-neutral-200 bg-cloud-50 p-6"
               >
                 <div>
-                  <Quote className="h-6 w-6 text-signal-600" />
+                  <Quote className="h-6 w-6 text-steel-600" />
                   <blockquote className="mt-3 text-sm leading-relaxed text-navy-900">
                     “{item.quote}”
                   </blockquote>
@@ -466,16 +499,18 @@ export default async function HomePage() {
               <span className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
                 FREQUENT QUESTIONS
               </span>
-              <h2 className="mt-2 text-h2 text-navy-900">Straight answers on domicile, quota & tax</h2>
+              <h2 className="mt-2 text-h2 text-navy-900">
+                Straight answers on domicile, quota &amp; tax
+              </h2>
               <p className="mt-3 text-sm text-slate-500">
-                Still weighing a Central Jakarta Virtual Office or team meeting block? Book a 20-minute
-                walkthrough at any hub.
+                Still weighing a Central Jakarta Virtual Office or team meeting block? Book a
+                20-minute walkthrough at any hub.
               </p>
               <Button variant="outline" asChild className="mt-5">
                 <Link href="/contact">Talk to our Jakarta team</Link>
               </Button>
             </div>
-            <div className="rounded-[22px] border border-neutral-200 bg-neutral-0 px-6 py-2 lg:col-span-8">
+            <div className="rounded-[22px] border border-neutral-200 bg-cloud-50 px-6 py-2 lg:col-span-8">
               <Accordion type="single" collapsible defaultValue="faq-0">
                 {copy.faqs.map((faq, i) => (
                   <AccordionItem key={faq.q} value={`faq-${i}`}>
@@ -489,8 +524,8 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 10. FINAL CTA BAND (DEEP NAVY-900) */}
-      <section className="relative overflow-hidden bg-navy-900 py-16 text-neutral-0 sm:py-20">
+      {/* 10. CLEAN ACCENT CTA BAND (NAVY-900 — USED SPARINGLY AS CLOSING ANCHOR) */}
+      <section className="relative overflow-hidden bg-navy-900 py-14 text-neutral-0 sm:py-16">
         <div className="mx-auto max-w-5xl px-4 text-center sm:px-6">
           <span className="inline-flex items-center gap-2 rounded-full border border-signal-500/40 bg-signal-500/15 px-3.5 py-1 font-lab text-xs font-bold text-signal-500">
             BOOK THE ROOM. SEAL THE DEAL.
@@ -500,7 +535,7 @@ export default async function HomePage() {
           </h2>
           <p className="mx-auto mt-3 max-w-2xl text-base text-neutral-300">
             Book an hourly boardroom in 60 seconds, activate a Virtual Office tier with mock Xendit
-            checkout, or explore the live Tenant Portal & Admin Console right now.
+            checkout, or explore the live Tenant Portal &amp; Admin Console right now.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
             <Button asChild size="lg" variant="primary">
@@ -518,4 +553,3 @@ export default async function HomePage() {
     </>
   );
 }
-

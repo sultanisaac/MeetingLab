@@ -6,10 +6,17 @@ import { Mail, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /**
- * 1. Blueprint Grid: subtle technical hairlines on deep navy that draw in on load
+ * 1. Blueprint Grid: subtle technical hairlines that draw in on load
  *    with faint coordinate callouts like `MTG-KBS-03 · 14:00`.
+ *    Supports both `light` (bright architectural paper) and `dark` variants.
  */
-export function BlueprintGrid({ className }: { className?: string }) {
+export function BlueprintGrid({
+  className,
+  variant = 'light',
+}: {
+  className?: string;
+  variant?: 'light' | 'dark';
+}) {
   const verticalLines = [10, 22, 34, 46, 58, 70, 82, 94];
   const horizontalLines = [14, 30, 46, 62, 78, 92];
   const coords = [
@@ -20,13 +27,17 @@ export function BlueprintGrid({ className }: { className?: string }) {
     { x: '70%', y: '78%', label: 'MTG-MNT-03 · 11:00' },
   ];
 
+  const isLight = variant === 'light';
+  const strokeColor = isLight ? '#CED4DA' : '#596772';
+  const crosshairColor = isLight ? '#E5AE0A' : '#FDC417';
+
   return (
     <div
       aria-hidden="true"
       className={cn('pointer-events-none absolute inset-0 overflow-hidden', className)}
     >
       <svg
-        className="h-full w-full opacity-35"
+        className={cn('h-full w-full', isLight ? 'opacity-70' : 'opacity-35')}
         viewBox="0 0 1200 720"
         preserveAspectRatio="none"
       >
@@ -39,10 +50,10 @@ export function BlueprintGrid({ className }: { className?: string }) {
               y1={0}
               x2={x}
               y2={720}
-              stroke="#596772"
+              stroke={strokeColor}
               strokeWidth="0.75"
               initial={{ pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: 1, opacity: 0.45 }}
+              animate={{ pathLength: 1, opacity: isLight ? 0.65 : 0.45 }}
               transition={{ duration: 0.9, delay: i * 0.04, ease: 'easeOut' }}
             />
           );
@@ -56,10 +67,10 @@ export function BlueprintGrid({ className }: { className?: string }) {
               y1={y}
               x2={1200}
               y2={y}
-              stroke="#596772"
+              stroke={strokeColor}
               strokeWidth="0.75"
               initial={{ pathLength: 0, opacity: 0 }}
-              animate={{ pathLength: 1, opacity: 0.4 }}
+              animate={{ pathLength: 1, opacity: isLight ? 0.55 : 0.4 }}
               transition={{ duration: 0.85, delay: 0.12 + i * 0.05, ease: 'easeOut' }}
             />
           );
@@ -72,11 +83,11 @@ export function BlueprintGrid({ className }: { className?: string }) {
             <motion.g
               key={c.label}
               initial={{ opacity: 0 }}
-              animate={{ opacity: 0.9 }}
+              animate={{ opacity: isLight ? 0.85 : 0.9 }}
               transition={{ duration: 0.4, delay: 0.45 + idx * 0.08 }}
             >
-              <line x1={cx - 5} y1={cy} x2={cx + 5} y2={cy} stroke="#FDC417" strokeWidth="1" />
-              <line x1={cx} y1={cy - 5} x2={cx} y2={cy + 5} stroke="#FDC417" strokeWidth="1" />
+              <line x1={cx - 5} y1={cy} x2={cx + 5} y2={cy} stroke={crosshairColor} strokeWidth="1.2" />
+              <line x1={cx} y1={cy - 5} x2={cx} y2={cy + 5} stroke={crosshairColor} strokeWidth="1.2" />
             </motion.g>
           );
         })}
@@ -87,9 +98,12 @@ export function BlueprintGrid({ className }: { className?: string }) {
           key={c.label}
           style={{ left: c.x, top: c.y }}
           initial={{ opacity: 0 }}
-          animate={{ opacity: 0.42 }}
+          animate={{ opacity: isLight ? 0.55 : 0.42 }}
           transition={{ duration: 0.5, delay: 0.55 + idx * 0.08 }}
-          className="absolute hidden translate-x-2 -translate-y-4 font-lab text-[10px] tracking-wider text-neutral-300 md:inline"
+          className={cn(
+            'absolute hidden translate-x-2 -translate-y-4 font-lab text-[10px] tracking-wider md:inline',
+            isLight ? 'text-neutral-500' : 'text-neutral-300',
+          )}
         >
           {c.label}
         </motion.span>

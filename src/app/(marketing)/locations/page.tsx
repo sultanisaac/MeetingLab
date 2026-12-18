@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import Image from 'next/image';
 import { ArrowRight, Clock, MapPin, Phone, TrainFront } from 'lucide-react';
 import { getRepositories } from '@/server/repositories';
+import { JakartaGoogleMap } from '@/components/marketing/jakarta-google-map';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -23,13 +23,13 @@ export default async function LocationsPage() {
 
   return (
     <>
-      <section className="bg-navy-800 py-14 text-neutral-0 sm:py-18">
+      <section className="border-b border-neutral-200 bg-blueprint-light py-14 text-navy-900 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <Badge variant="signalDark">JAKARTA PUSAT · 3 HUBS</Badge>
-          <h1 className="mt-4 text-h1 text-neutral-0">
+          <Badge variant="signal">JAKARTA PUSAT · 3 HUBS</Badge>
+          <h1 className="mt-4 text-h1 text-navy-900">
             Three Central Jakarta addresses built around transit
           </h1>
-          <p className="mt-3 max-w-2xl text-base text-neutral-200">
+          <p className="mt-3 max-w-2xl text-base text-slate-500">
             Every MeetingLab hub sits inside a commercial-zoned Jakarta Pusat building within an
             easy walk of MRT, KRL, and TransJakarta corridors. (Building names and street numbers
             are fictional for this demo.)
@@ -39,19 +39,11 @@ export default async function LocationsPage() {
 
       <section className="bg-cloud-50 py-12 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          {/* Stylized Blueprint Map */}
-          <div className="overflow-hidden rounded-[24px] border border-neutral-200 bg-navy-950">
-            <div className="relative aspect-[16/8] w-full">
-              <Image
-                src="/images/jakarta-map.svg"
-                alt="Central Jakarta stylized transit map of MeetingLab Menteng, Kebon Sirih, and Thamrin"
-                fill
-                priority
-                sizes="100vw"
-                className="object-cover"
-              />
-            </div>
-          </div>
+          {/* Interactive Google Maps Embed for Central Jakarta */}
+          <JakartaGoogleMap
+            locations={locations}
+            heightClass="h-[400px] sm:h-[500px] lg:h-[560px]"
+          />
 
           <div className="mt-10 grid gap-6 lg:grid-cols-3">
             {locations.map((loc) => {
