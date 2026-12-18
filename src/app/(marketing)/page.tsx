@@ -55,52 +55,50 @@ export default async function HomePage() {
 
   const activeStatuses = new Set(['confirmed', 'checked_in', 'completed']);
   const kebonSirihRooms = rooms.filter((r) => r.locationId === 'loc-kebon-sirih');
+  const defaultPreviewRoom = rooms.find((r) => r.id === 'room-kbs-03') ?? rooms[0];
 
-  const floorplanNodes: FloorplanRoomNode[] = await Promise.all(
-    kebonSirihRooms.map(async (room) => {
-      const roomBookings = todayBookings
-        .filter((b) => b.roomId === room.id && activeStatuses.has(b.status))
-        .map((b) => ({ startMinute: b.startMinute, endMinute: b.endMinute }));
-      const holds = await repos.holds.listActiveSlotsForRoomDate(room.id, todayWib);
-      const blocked = await repos.rooms.getBlockedSlots(room.id, todayWib);
-      const avail = computeDailyAvailability({
-        dateWib: todayWib,
-        bookedRanges: roomBookings,
-        activeHolds: holds.map((h) => ({ slotKey: h.slotKey, userId: h.userId })),
-        blockedSlots: blocked,
-      });
-      return {
-        id: room.id,
-        slug: room.slug,
-        code: room.code,
-        name: room.name,
-        capacity: room.capacity,
-        hourlyRateIdr: room.hourlyRateIdr,
-        nextFreeSlot: findNextAvailableHourLabel(avail) ?? 'Tomorrow 08:00 WIB',
-        zone: room.floorPosition.zone,
-        x: room.floorPosition.x,
-        y: room.floorPosition.y,
-        w: room.floorPosition.w,
-        h: room.floorPosition.h,
-      };
-    }),
+  const signalRoomIds = Array.from(
+    new Set([...kebonSirihRooms.map((r) => r.id), defaultPreviewRoom.id]),
   );
+  const signalsByRoom = await repos.getDaySignalsForRooms(signalRoomIds, todayWib);
+
+  const floorplanNodes: FloorplanRoomNode[] = kebonSirihRooms.map((room) => {
+    const roomBookings = todayBookings
+      .filter((b) => b.roomId === room.id && activeStatuses.has(b.status))
+      .map((b) => ({ startMinute: b.startMinute, endMinute: b.endMinute }));
+    const signals = signalsByRoom[room.id] ?? { holds: [], blockedSlots: [] };
+    const avail = computeDailyAvailability({
+      dateWib: todayWib,
+      bookedRanges: roomBookings,
+      activeHolds: signals.holds.map((h) => ({ slotKey: h.slotKey, userId: h.userId })),
+      blockedSlots: signals.blockedSlots,
+    });
+    return {
+      id: room.id,
+      slug: room.slug,
+      code: room.code,
+      name: room.name,
+      capacity: room.capacity,
+      hourlyRateIdr: room.hourlyRateIdr,
+      nextFreeSlot: findNextAvailableHourLabel(avail) ?? 'Tomorrow 08:00 WIB',
+      zone: room.floorPosition.zone,
+      x: room.floorPosition.x,
+      y: room.floorPosition.y,
+      w: room.floorPosition.w,
+      h: room.floorPosition.h,
+    };
+  });
 
   // Initial availability for the Live Availability Preview Widget
-  const defaultPreviewRoom = rooms.find((r) => r.id === 'room-kbs-03') ?? rooms[0];
   const initialRoomBookings = todayBookings
     .filter((b) => b.roomId === defaultPreviewRoom.id && activeStatuses.has(b.status))
     .map((b) => ({ startMinute: b.startMinute, endMinute: b.endMinute }));
-  const initialRoomHolds = await repos.holds.listActiveSlotsForRoomDate(
-    defaultPreviewRoom.id,
-    todayWib,
-  );
-  const initialRoomBlocks = await repos.rooms.getBlockedSlots(defaultPreviewRoom.id, todayWib);
+  const initialSignals = signalsByRoom[defaultPreviewRoom.id] ?? { holds: [], blockedSlots: [] };
   const initialSlots = computeDailyAvailability({
     dateWib: todayWib,
     bookedRanges: initialRoomBookings,
-    activeHolds: initialRoomHolds.map((h) => ({ slotKey: h.slotKey, userId: h.userId })),
-    blockedSlots: initialRoomBlocks,
+    activeHolds: initialSignals.holds.map((h) => ({ slotKey: h.slotKey, userId: h.userId })),
+    blockedSlots: initialSignals.blockedSlots,
   });
 
   // JSON-LD Structured Data (LocalBusiness + Product Offers)

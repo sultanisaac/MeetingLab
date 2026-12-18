@@ -223,6 +223,8 @@ export const SEED_ROOMS: Room[] = [
       'Acoustic 2-person lab booth tuned for confidential investor calls, candidate interviews, and focused deep work.',
     floorPosition: { zone: 'North Wing', x: 6, y: 10, w: 22, h: 30 },
     imageVariant: 'focus',
+    rating: 4.8,
+    reviewCount: 41,
     active: true,
   },
   {
@@ -240,6 +242,8 @@ export const SEED_ROOMS: Room[] = [
       'Compact 4-seat sprint studio built for product reviews, partner syncs, and fast commercial sign-offs.',
     floorPosition: { zone: 'North Wing', x: 31, y: 10, w: 28, h: 30 },
     imageVariant: 'huddle',
+    rating: 4.9,
+    reviewCount: 54,
     active: true,
   },
   {
@@ -257,6 +261,9 @@ export const SEED_ROOMS: Room[] = [
       'Signature 8-seat Central Jakarta boardroom with acoustic oak paneling, dual-mic conferencing, and curated lighting.',
     floorPosition: { zone: 'East Suite', x: 62, y: 10, w: 32, h: 38 },
     imageVariant: 'boardroom',
+    rating: 4.9,
+    reviewCount: 86,
+    featuredBadge: 'Most Booked',
     active: true,
   },
   {
@@ -274,6 +281,9 @@ export const SEED_ROOMS: Room[] = [
       '16-seat executive pitch room designed for Series A decks, enterprise procurement demos, and board workshops.',
     floorPosition: { zone: 'South Lab', x: 6, y: 52, w: 48, h: 38 },
     imageVariant: 'theater',
+    rating: 5.0,
+    reviewCount: 39,
+    featuredBadge: 'Pitch Favorite',
     active: true,
   },
   {
@@ -291,6 +301,8 @@ export const SEED_ROOMS: Room[] = [
       'Sunlit corner boardroom overlooking Kebon Sirih with one-cable USB-C casting and instant receptionist support.',
     floorPosition: { zone: 'South East', x: 58, y: 54, w: 36, h: 36 },
     imageVariant: 'boardroom',
+    rating: 4.8,
+    reviewCount: 62,
     active: true,
   },
 
@@ -310,6 +322,8 @@ export const SEED_ROOMS: Room[] = [
       'Quiet 2-person Menteng pod tailored for telehealth consultations, legal calls, and remote board dial-ins.',
     floorPosition: { zone: 'West Pavilion', x: 6, y: 12, w: 22, h: 28 },
     imageVariant: 'focus',
+    rating: 4.8,
+    reviewCount: 29,
     active: true,
   },
   {
@@ -327,6 +341,8 @@ export const SEED_ROOMS: Room[] = [
       'Refined 4-seat studio framed by Menteng greenery—built for client discovery and agency kickoffs.',
     floorPosition: { zone: 'West Pavilion', x: 31, y: 12, w: 26, h: 28 },
     imageVariant: 'huddle',
+    rating: 4.9,
+    reviewCount: 44,
     active: true,
   },
   {
@@ -344,6 +360,9 @@ export const SEED_ROOMS: Room[] = [
       'Private 8-seat boardroom prized by corporate counsel, family offices, and M&A advisory teams.',
     floorPosition: { zone: 'Central Wing', x: 60, y: 12, w: 34, h: 36 },
     imageVariant: 'boardroom',
+    rating: 5.0,
+    reviewCount: 73,
+    featuredBadge: 'Executive Suite',
     active: true,
   },
   {
@@ -361,6 +380,8 @@ export const SEED_ROOMS: Room[] = [
       'Flexible 16-seat presentation hall for quarterly business reviews, strategy offsites, and partner summits.',
     floorPosition: { zone: 'South Terrace', x: 6, y: 50, w: 50, h: 40 },
     imageVariant: 'theater',
+    rating: 4.9,
+    reviewCount: 31,
     active: true,
   },
   {
@@ -378,6 +399,8 @@ export const SEED_ROOMS: Room[] = [
       'Bright 4-seat room six minutes from Gondangdia station for rapid project syncs and tax consultant meetings.',
     floorPosition: { zone: 'East Corner', x: 60, y: 54, w: 34, h: 36 },
     imageVariant: 'huddle',
+    rating: 4.7,
+    reviewCount: 27,
     active: true,
   },
 
@@ -397,6 +420,8 @@ export const SEED_ROOMS: Room[] = [
       'High-floor 2-person pod three minutes from MRT Bundaran HI for crisp calls between downtown meetings.',
     floorPosition: { zone: 'North Sky', x: 6, y: 10, w: 22, h: 30 },
     imageVariant: 'focus',
+    rating: 4.8,
+    reviewCount: 35,
     active: true,
   },
   {
@@ -414,6 +439,8 @@ export const SEED_ROOMS: Room[] = [
       'Glass-walled 4-seat huddle room with Thamrin skyline views and frictionless HDMI/USB-C wireless sharing.',
     floorPosition: { zone: 'North Sky', x: 31, y: 10, w: 26, h: 30 },
     imageVariant: 'huddle',
+    rating: 4.9,
+    reviewCount: 48,
     active: true,
   },
   {
@@ -431,6 +458,9 @@ export const SEED_ROOMS: Room[] = [
       'Executive 8-seat boardroom overlooking Bundaran HI—engineered for C-suite negotiations and regional video calls.',
     floorPosition: { zone: 'East Skyline', x: 60, y: 10, w: 34, h: 34 },
     imageVariant: 'boardroom',
+    rating: 4.9,
+    reviewCount: 79,
+    featuredBadge: 'Skyline View',
     active: true,
   },
   {
@@ -454,6 +484,9 @@ export const SEED_ROOMS: Room[] = [
       'Flagship 40-seat Thamrin event space for product launches, press briefings, founder demo days, and corporate trainings.',
     floorPosition: { zone: 'Grand Lab', x: 6, y: 48, w: 88, h: 42 },
     imageVariant: 'event',
+    rating: 5.0,
+    reviewCount: 22,
+    featuredBadge: '40-Pax Flagship',
     active: true,
   },
 ];

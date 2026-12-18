@@ -366,6 +366,7 @@ export function HeroSearchBar({
           <Link
             key={chip.label}
             href={chip.href}
+            prefetch={false}
             className="rounded-full border border-neutral-200 bg-neutral-0 px-3 py-1 text-xs font-semibold text-navy-900 transition-colors hover:border-signal-500 hover:bg-signal-100"
           >
             {chip.label}

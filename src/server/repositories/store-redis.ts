@@ -18,10 +18,12 @@ import type {
   Subscription,
   User,
 } from '@/domain/schemas';
+import type { SeedDataset } from '@/server/seed/data';
 import type {
   ConfirmBookingWithHoldResult,
   HoldAcquireResult,
   MeetingLabRepositories,
+  RoomDaySignals,
 } from './interfaces';
 
 const KEYS = {
@@ -71,8 +73,18 @@ const KEYS = {
 
 async function mgetObjects<T>(redis: Redis, keys: string[]): Promise<T[]> {
   if (keys.length === 0) return [];
-  const results = await redis.mget<Array<T | null>>(...keys);
-  return results.filter((item): item is T => item !== null && item !== undefined);
+  const all: T[] = [];
+  const chunkSize = 80;
+  for (let i = 0; i < keys.length; i += chunkSize) {
+    const chunk = keys.slice(i, i + chunkSize);
+    const results = await redis.mget<Array<T | null>>(...chunk);
+    for (const item of results) {
+      if (item !== null && item !== undefined) {
+        all.push(item);
+      }
+    }
+  }
+  return all;
 }
 
 /**
@@ -258,6 +270,12 @@ export function createRedisRepositories(redisClient?: Redis): MeetingLabReposito
         await pipe.exec();
         return room;
       },
+      async delete(id) {
+        const pipe = redis.pipeline();
+        pipe.del(KEYS.room(id));
+        pipe.srem(KEYS.roomsAll, id);
+        await pipe.exec();
+      },
       async getBlockedSlots(roomId, dateWib) {
         return await redis.smembers<string[]>(KEYS.roomBlocks(roomId, dateWib));
       },
@@ -406,8 +424,16 @@ export function createRedisRepositories(redisClient?: Redis): MeetingLabReposito
         return mgetObjects<Booking>(redis, ids.map(KEYS.booking));
       },
       async save(booking) {
+        const existing = await redis.get<Booking>(KEYS.booking(booking.id));
         const createdScore = new Date(booking.createdAt).getTime();
         const pipe = redis.pipeline();
+        if (
+          existing &&
+          (existing.dateWib !== booking.dateWib || existing.roomId !== booking.roomId)
+        ) {
+          pipe.zrem(KEYS.bookingsRoomDate(existing.roomId, existing.dateWib), booking.id);
+          pipe.zrem(KEYS.bookingsDate(existing.dateWib), booking.id);
+        }
         pipe.set(KEYS.booking(booking.id), booking);
         pipe.zadd(KEYS.bookingsAll, { score: createdScore, member: booking.id });
         pipe.zadd(KEYS.bookingsRoomDate(booking.roomId, booking.dateWib), {
@@ -649,13 +675,191 @@ export function createRedisRepositories(redisClient?: Redis): MeetingLabReposito
       },
     },
 
+    async getDaySignalsForRooms(roomIds, dateWib) {
+      const output: Record<string, RoomDaySignals> = {};
+      if (roomIds.length === 0) return output;
+
+      const allSlots = getAllDailySlotMinutes().map(minutesToTime);
+      const pipe = redis.pipeline();
+      for (const roomId of roomIds) {
+        const holdKeys = allSlots.map((slot) => KEYS.holdSlot(roomId, dateWib, slot));
+        pipe.mget(...holdKeys);
+        pipe.smembers(KEYS.roomBlocks(roomId, dateWib));
+      }
+
+      const rawResults = await pipe.exec<unknown[]>();
+      roomIds.forEach((roomId, idx) => {
+        const holdsRaw = (rawResults[idx * 2] ?? []) as Array<
+          { holdId: string; userId: string; expiresAt: string } | string | null
+        >;
+        const blockedRaw = (rawResults[idx * 2 + 1] ?? []) as string[];
+
+        const holds: RoomDaySignals['holds'] = [];
+        if (Array.isArray(holdsRaw)) {
+          holdsRaw.forEach((entry, slotIdx) => {
+            if (!entry) return;
+            const parsed =
+              typeof entry === 'string'
+                ? (JSON.parse(entry) as { holdId: string; userId: string; expiresAt: string })
+                : entry;
+            holds.push({
+              slotKey: allSlots[slotIdx],
+              userId: parsed.userId,
+              holdId: parsed.holdId,
+              expiresAt: parsed.expiresAt,
+            });
+          });
+        }
+
+        output[roomId] = {
+          holds,
+          blockedSlots: Array.isArray(blockedRaw) ? blockedRaw : [],
+        };
+      });
+
+      return output;
+    },
+
+    async bulkSeed(data: SeedDataset) {
+      let pipe = redis.pipeline();
+      let ops = 0;
+      const flushIfNeeded = async (force = false) => {
+        if (ops >= 140 || (force && ops > 0)) {
+          await pipe.exec();
+          pipe = redis.pipeline();
+          ops = 0;
+        }
+      };
+
+      for (const p of data.plans) {
+        pipe.set(KEYS.plan(p.id), p);
+        pipe.sadd(KEYS.plansAll, p.id);
+        ops += 2;
+        await flushIfNeeded();
+      }
+
+      for (const l of data.locations) {
+        pipe.set(KEYS.location(l.id), l);
+        pipe.sadd(KEYS.locationsAll, l.id);
+        ops += 2;
+        await flushIfNeeded();
+      }
+
+      for (const r of data.rooms) {
+        pipe.set(KEYS.room(r.id), r);
+        pipe.sadd(KEYS.roomsAll, r.id);
+        ops += 2;
+        await flushIfNeeded();
+      }
+
+      for (const c of data.companies) {
+        pipe.set(KEYS.company(c.id), c);
+        pipe.sadd(KEYS.companiesAll, c.id);
+        ops += 2;
+        await flushIfNeeded();
+      }
+
+      for (const u of data.users) {
+        pipe.set(KEYS.user(u.id), u);
+        pipe.set(KEYS.userEmail(u.email), u.id);
+        pipe.sadd(KEYS.usersAll, u.id);
+        ops += 3;
+        if (u.companyId) {
+          pipe.sadd(KEYS.usersCompany(u.companyId), u.id);
+          ops += 1;
+        }
+        await flushIfNeeded();
+      }
+
+      for (const s of data.subscriptions) {
+        pipe.set(KEYS.subscription(s.id), s);
+        pipe.set(KEYS.subscriptionCompany(s.companyId), s.id);
+        pipe.sadd(KEYS.subscriptionsAll, s.id);
+        ops += 3;
+        await flushIfNeeded();
+      }
+
+      for (const lead of data.leads) {
+        const score = new Date(lead.createdAt).getTime();
+        pipe.set(KEYS.lead(lead.id), lead);
+        pipe.zadd(KEYS.leadsAll, { score, member: lead.id });
+        ops += 2;
+        await flushIfNeeded();
+      }
+
+      for (const b of data.bookings) {
+        const createdScore = new Date(b.createdAt).getTime();
+        pipe.set(KEYS.booking(b.id), b);
+        pipe.zadd(KEYS.bookingsAll, { score: createdScore, member: b.id });
+        pipe.zadd(KEYS.bookingsRoomDate(b.roomId, b.dateWib), {
+          score: b.startMinute,
+          member: b.id,
+        });
+        pipe.zadd(KEYS.bookingsDate(b.dateWib), {
+          score: b.startMinute,
+          member: b.id,
+        });
+        pipe.zadd(KEYS.bookingsUser(b.userId), { score: createdScore, member: b.id });
+        ops += 5;
+        if (b.companyId) {
+          pipe.zadd(KEYS.bookingsCompany(b.companyId), { score: createdScore, member: b.id });
+          ops += 1;
+        }
+        await flushIfNeeded();
+      }
+
+      for (const m of data.mail) {
+        const score = new Date(m.receivedAt).getTime();
+        pipe.set(KEYS.mail(m.id), m);
+        pipe.zadd(KEYS.mailAll, { score, member: m.id });
+        pipe.zadd(KEYS.mailCompany(m.companyId), { score, member: m.id });
+        ops += 3;
+        await flushIfNeeded();
+      }
+
+      for (const inv of data.invoices) {
+        const score = new Date(inv.createdAt).getTime();
+        pipe.set(KEYS.invoice(inv.id), inv);
+        pipe.zadd(KEYS.invoicesAll, { score, member: inv.id });
+        pipe.zadd(KEYS.invoicesUser(inv.userId), { score, member: inv.id });
+        ops += 3;
+        if (inv.companyId) {
+          pipe.zadd(KEYS.invoicesCompany(inv.companyId), { score, member: inv.id });
+          ops += 1;
+        }
+        await flushIfNeeded();
+      }
+
+      for (const notif of [...data.notifications].reverse()) {
+        const key = KEYS.notifUser(notif.userId);
+        pipe.lpush(key, notif);
+        pipe.ltrim(key, 0, 59);
+        ops += 2;
+        await flushIfNeeded();
+      }
+
+      for (const email of [...data.outbox].reverse()) {
+        pipe.lpush(KEYS.demoOutbox, email);
+        ops += 1;
+        await flushIfNeeded();
+      }
+      if (data.outbox.length > 0) {
+        pipe.ltrim(KEYS.demoOutbox, 0, 99);
+        ops += 1;
+      }
+
+      pipe.set(KEYS.seeded, 'seeded');
+      ops += 1;
+      await flushIfNeeded(true);
+    },
+
     async isSeeded() {
-      const val = await redis.get<string>(KEYS.seeded);
-      return val === '1';
+      const val = await redis.get<string | number | boolean>(KEYS.seeded);
+      return val === 'seeded' || val === '1' || val === 1 || val === true;
     },
 
     async markSeeded() {
-      await redis.set(KEYS.seeded, '1');
+      await redis.set(KEYS.seeded, 'seeded');
     },
 
     async clearAll() {

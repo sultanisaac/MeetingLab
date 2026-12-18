@@ -1,8 +1,9 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Save, Wrench } from 'lucide-react';
+import { ExternalLink, Pencil, Plus, Save, Star, Wrench } from 'lucide-react';
 import { formatIDR } from '@/domain/format';
 import { getMemberHourlyRateIdr } from '@/domain/pricing';
 import type { Location, Room } from '@/domain/schemas';
@@ -10,6 +11,9 @@ import {
   updateRoomConfigAction,
   updateRoomMaintenanceBlocksAction,
 } from '@/server/actions/admin';
+import { RoomImage } from '@/components/rooms/room-image';
+import { RoomEditorModal } from '@/components/admin/room-editor-modal';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, Input, SelectNative } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -46,22 +50,31 @@ export function RoomsManagerClient({
   rooms,
   locations,
   todayWib,
+  initialEditRoomId,
 }: {
   rooms: Room[];
   locations: Location[];
   todayWib: string;
+  initialEditRoomId?: string;
 }) {
   const router = useRouter();
   const { toast } = useToast();
   const locMap = React.useMemo(() => new Map(locations.map((l) => [l.id, l])), [locations]);
 
-  const [rates, setRates] = React.useState<Record<string, number>>(() =>
-    Object.fromEntries(rooms.map((r) => [r.id, r.hourlyRateIdr])),
-  );
-  const [actives, setActives] = React.useState<Record<string, boolean>>(() =>
-    Object.fromEntries(rooms.map((r) => [r.id, r.active])),
-  );
+  // Inline quick-edit draft overrides (cleared per room on save so server refreshes always win)
+  const [rateDrafts, setRateDrafts] = React.useState<Record<string, number>>({});
+  const [activeDrafts, setActiveDrafts] = React.useState<Record<string, boolean>>({});
+  const [hubFilter, setHubFilter] = React.useState<string>('all');
   const [savingRoomId, setSavingRoomId] = React.useState<string | null>(null);
+
+  // Full Room Editor Modal state
+  const initialModalRoom = React.useMemo(
+    () => (initialEditRoomId ? (rooms.find((r) => r.id === initialEditRoomId) ?? null) : null),
+    [initialEditRoomId, rooms],
+  );
+  const [modalOpen, setModalOpen] = React.useState<boolean>(() => Boolean(initialModalRoom));
+  const [editingRoom, setEditingRoom] = React.useState<Room | null>(() => initialModalRoom);
+  const [modalSessionKey, setModalSessionKey] = React.useState<number>(0);
 
   // Maintenance slot blocker
   const [blockRoomId, setBlockRoomId] = React.useState(rooms[0]?.id ?? '');
@@ -69,18 +82,47 @@ export function RoomsManagerClient({
   const [blockedSlots, setBlockedSlots] = React.useState<string[]>([]);
   const [savingBlocks, setSavingBlocks] = React.useState(false);
 
-  const handleSaveRoom = async (roomId: string) => {
-    setSavingRoomId(roomId);
+  const visibleRooms = React.useMemo(
+    () => (hubFilter === 'all' ? rooms : rooms.filter((r) => r.locationId === hubFilter)),
+    [rooms, hubFilter],
+  );
+
+  const activeCount = rooms.filter((r) => r.active).length;
+  const avgRating =
+    rooms.length > 0
+      ? rooms.reduce((sum, r) => sum + (r.rating ?? 4.8), 0) / rooms.length
+      : 4.8;
+
+  const openEditModal = (target: Room | null) => {
+    setEditingRoom(target);
+    setModalSessionKey((k) => k + 1);
+    setModalOpen(true);
+  };
+
+  const handleSaveRoom = async (room: Room) => {
+    const nextRate = rateDrafts[room.id] ?? room.hourlyRateIdr;
+    const nextActive = activeDrafts[room.id] ?? room.active;
+    setSavingRoomId(room.id);
     try {
       const res = await updateRoomConfigAction({
-        roomId,
-        hourlyRateIdr: rates[roomId],
-        active: actives[roomId],
+        roomId: room.id,
+        hourlyRateIdr: nextRate,
+        active: nextActive,
       });
       if (!res.ok) {
         toast({ title: 'Update failed', description: res.error, variant: 'danger' });
         return;
       }
+      setRateDrafts((prev) => {
+        const next = { ...prev };
+        delete next[room.id];
+        return next;
+      });
+      setActiveDrafts((prev) => {
+        const next = { ...prev };
+        delete next[room.id];
+        return next;
+      });
       toast({ title: 'Room pricing updated', description: res.message, variant: 'success' });
       router.refresh();
     } finally {
@@ -103,7 +145,11 @@ export function RoomsManagerClient({
         slots: blockedSlots,
       });
       if (!res.ok) {
-        toast({ title: 'Could not save maintenance block', description: res.error, variant: 'danger' });
+        toast({
+          title: 'Could not save maintenance block',
+          description: res.error,
+          variant: 'danger',
+        });
         return;
       }
       toast({ title: 'Maintenance schedule saved', description: res.message, variant: 'success' });
@@ -115,46 +161,137 @@ export function RoomsManagerClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
-          INVENTORY & DYNAMIC RATES
-        </p>
-        <h1 className="mt-1 text-h2 text-navy-900">Rooms & Pricing Management</h1>
-        <p className="mt-0.5 text-sm text-slate-500">
-          Edit hourly IDR rates (20% member rate updates automatically) or block slots for
-          maintenance.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
+            INVENTORY & LIVE ROOM CMS
+          </p>
+          <h1 className="mt-1 text-h2 text-navy-900">Rooms & Pricing Management</h1>
+          <p className="mt-0.5 text-sm text-slate-500">
+            Edit room photos, hourly IDR rates, ratings, badges, and amenities—or add a new room
+            live to <code className="font-lab text-xs text-navy-900">/rooms</code>.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/rooms" target="_blank">
+              Open /rooms catalog
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            onClick={() => openEditModal(null)}
+            data-testid="admin-add-room-btn"
+          >
+            <Plus className="h-4 w-4" />
+            Add new room
+          </Button>
+        </div>
       </div>
 
-      {/* Room Rates Table */}
+      {/* Quick Inventory Summary + Hub Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] border border-neutral-200 bg-neutral-0 px-5 py-3.5">
+        <div className="flex flex-wrap items-center gap-4 text-xs">
+          <span className="text-slate-500">
+            Total rooms: <strong className="font-lab text-navy-900">{rooms.length}</strong>
+          </span>
+          <span className="text-slate-500">
+            Bookable live: <strong className="font-lab text-success">{activeCount}</strong>
+          </span>
+          <span className="inline-flex items-center gap-1 text-slate-500">
+            Avg rating:{' '}
+            <Star className="h-3.5 w-3.5 fill-signal-500 text-signal-600" />
+            <strong className="font-lab text-navy-900">{avgRating.toFixed(2)}</strong>
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setHubFilter('all')}
+            className={`rounded-full px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+              hubFilter === 'all'
+                ? 'bg-navy-900 text-neutral-0'
+                : 'bg-cloud-50 text-slate-500 hover:text-navy-900'
+            }`}
+          >
+            All hubs
+          </button>
+          {locations.map((loc) => (
+            <button
+              key={loc.id}
+              type="button"
+              onClick={() => setHubFilter(loc.id)}
+              className={`rounded-full px-3 py-1 text-xs font-bold transition-colors cursor-pointer ${
+                hubFilter === loc.id
+                  ? 'bg-navy-900 text-neutral-0'
+                  : 'bg-cloud-50 text-slate-500 hover:text-navy-900'
+              }`}
+            >
+              {loc.shortName}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Room Inventory & Quick Pricing Table */}
       <div className="overflow-hidden rounded-[22px] border border-neutral-200 bg-neutral-0">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[740px] text-left text-sm">
+          <table className="w-full min-w-[900px] text-left text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-cloud-50 font-lab text-xs uppercase text-slate-500">
-                <th className="px-6 py-3.5">Room</th>
-                <th className="px-4 py-3.5">Hub</th>
+                <th className="px-6 py-3.5">Room & Photo</th>
+                <th className="px-4 py-3.5">Hub & Rating</th>
                 <th className="px-4 py-3.5">Standard Rate (IDR/h)</th>
                 <th className="px-4 py-3.5">Member (-20%)</th>
                 <th className="px-4 py-3.5">Bookable</th>
-                <th className="px-6 py-3.5 text-right">Save</th>
+                <th className="px-6 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-200">
-              {rooms.map((room) => {
-                const draftRate = rates[room.id] ?? room.hourlyRateIdr;
-                const draftActive = actives[room.id] ?? room.active;
+              {visibleRooms.map((room) => {
+                const draftRate = rateDrafts[room.id] ?? room.hourlyRateIdr;
+                const draftActive = activeDrafts[room.id] ?? room.active;
+                const hasQuickChange =
+                  draftRate !== room.hourlyRateIdr || draftActive !== room.active;
                 return (
                   <tr key={room.id} className="hover:bg-cloud-50/60">
                     <td className="px-6 py-3.5">
-                      <p className="font-bold text-navy-900">{room.name}</p>
-                      <p className="font-lab text-[11px] text-slate-500">
-                        {room.code} · {room.capacity} pax
+                      <div className="flex items-center gap-3.5">
+                        <div className="relative h-12 w-18 shrink-0 overflow-hidden rounded-[10px] border border-neutral-200 bg-navy-800">
+                          <RoomImage room={room} alt={room.name} sizes="72px" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="font-bold text-navy-900">{room.name}</p>
+                            {room.featuredBadge ? (
+                              <Badge variant="signal" className="text-[10px] py-0">
+                                {room.featuredBadge}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="font-lab text-[11px] text-slate-500">
+                            {room.code} · {room.capacity} pax · {room.amenities.length} amenities
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    <td className="px-4 py-3.5 text-xs">
+                      <p className="font-semibold text-navy-900">
+                        {locMap.get(room.locationId)?.shortName}
+                      </p>
+                      <p className="mt-0.5 inline-flex items-center gap-1 font-lab text-[11px] text-slate-500">
+                        <Star className="h-3 w-3 fill-signal-500 text-signal-600" />
+                        <strong className="text-navy-900">{(room.rating ?? 4.8).toFixed(1)}</strong>
+                        <span>({room.reviewCount ?? 24})</span>
                       </p>
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-navy-900">
-                      {locMap.get(room.locationId)?.shortName}
-                    </td>
+
                     <td className="px-4 py-3.5">
                       <Input
                         type="number"
@@ -162,7 +299,7 @@ export function RoomsManagerClient({
                         min={50000}
                         value={draftRate}
                         onChange={(e) =>
-                          setRates((prev) => ({
+                          setRateDrafts((prev) => ({
                             ...prev,
                             [room.id]: Number(e.target.value) || 0,
                           }))
@@ -170,29 +307,57 @@ export function RoomsManagerClient({
                         className="h-9 w-36 font-lab"
                       />
                     </td>
+
                     <td className="px-4 py-3.5 font-lab text-xs font-semibold text-steel-600">
                       {formatIDR(getMemberHourlyRateIdr(draftRate))}/h
                     </td>
+
                     <td className="px-4 py-3.5">
                       <Switch
                         checked={draftActive}
                         onCheckedChange={(val) =>
-                          setActives((prev) => ({ ...prev, [room.id]: val }))
+                          setActiveDrafts((prev) => ({ ...prev, [room.id]: val }))
                         }
                         aria-label={`Toggle active status for ${room.name}`}
                       />
                     </td>
+
                     <td className="px-6 py-3.5 text-right">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={savingRoomId === room.id}
-                        onClick={() => void handleSaveRoom(room.id)}
-                      >
-                        <Save className="h-3.5 w-3.5" />
-                        {savingRoomId === room.id ? 'Saving…' : 'Save'}
-                      </Button>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {hasQuickChange ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            disabled={savingRoomId === room.id}
+                            onClick={() => void handleSaveRoom(room)}
+                          >
+                            <Save className="h-3.5 w-3.5" />
+                            {savingRoomId === room.id ? 'Saving…' : 'Save'}
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openEditModal(room)}
+                          data-testid={`admin-edit-room-${room.id}`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          asChild
+                          title={`Open ${room.name} on public site`}
+                        >
+                          <Link href={`/rooms/${room.slug}`} target="_blank">
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </Link>
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -271,7 +436,19 @@ export function RoomsManagerClient({
           </Button>
         </div>
       </div>
+
+      {/* Room Create / Edit Modal */}
+      {modalOpen ? (
+        <RoomEditorModal
+          key={`${editingRoom?.id ?? 'new'}-${modalSessionKey}`}
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          room={editingRoom}
+          locations={locations}
+          totalRooms={rooms.length}
+          onSaved={() => router.refresh()}
+        />
+      ) : null}
     </div>
   );
 }
-

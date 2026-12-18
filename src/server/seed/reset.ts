@@ -21,36 +21,39 @@ export async function resetAndSeedStore(repos: MeetingLabRepositories): Promise<
   await repos.clearAll();
   const data = generateSeedDataset();
 
-  await Promise.all([
-    ...data.plans.map((p) => repos.plans.save(p)),
-    ...data.locations.map((l) => repos.locations.save(l)),
-    ...data.rooms.map((r) => repos.rooms.save(r)),
-    ...data.companies.map((c) => repos.companies.save(c)),
-    ...data.users.map((u) => repos.users.save(u)),
-    ...data.subscriptions.map((s) => repos.subscriptions.save(s)),
-    ...data.leads.map((lead) => repos.leads.save(lead)),
-  ]);
+  if (repos.bulkSeed) {
+    await repos.bulkSeed(data);
+  } else {
+    await Promise.all([
+      ...data.plans.map((p) => repos.plans.save(p)),
+      ...data.locations.map((l) => repos.locations.save(l)),
+      ...data.rooms.map((r) => repos.rooms.save(r)),
+      ...data.companies.map((c) => repos.companies.save(c)),
+      ...data.users.map((u) => repos.users.save(u)),
+      ...data.subscriptions.map((s) => repos.subscriptions.save(s)),
+      ...data.leads.map((lead) => repos.leads.save(lead)),
+    ]);
 
-  // Batch heavier collections in modest chunks to stay polite to Upstash REST pipeline limits
-  const chunkSave = async <T>(items: T[], fn: (item: T) => Promise<unknown>, size = 25) => {
-    for (let i = 0; i < items.length; i += size) {
-      await Promise.all(items.slice(i, i + size).map(fn));
+    const chunkSave = async <T>(items: T[], fn: (item: T) => Promise<unknown>, size = 25) => {
+      for (let i = 0; i < items.length; i += size) {
+        await Promise.all(items.slice(i, i + size).map(fn));
+      }
+    };
+
+    await chunkSave(data.bookings, (b) => repos.bookings.save(b));
+    await chunkSave(data.mail, (m) => repos.mail.save(m));
+    await chunkSave(data.invoices, (inv) => repos.billing.saveInvoice(inv));
+
+    // Push oldest-first so newest ends up at top of lists
+    for (const notif of [...data.notifications].reverse()) {
+      await repos.notifications.add(notif);
     }
-  };
+    for (const email of [...data.outbox].reverse()) {
+      await repos.outbox.push(email);
+    }
 
-  await chunkSave(data.bookings, (b) => repos.bookings.save(b));
-  await chunkSave(data.mail, (m) => repos.mail.save(m));
-  await chunkSave(data.invoices, (inv) => repos.billing.saveInvoice(inv));
-
-  // Push oldest-first so newest ends up at top of lists
-  for (const notif of [...data.notifications].reverse()) {
-    await repos.notifications.add(notif);
+    await repos.markSeeded();
   }
-  for (const email of [...data.outbox].reverse()) {
-    await repos.outbox.push(email);
-  }
-
-  await repos.markSeeded();
 
   return {
     backend: repos.backend,

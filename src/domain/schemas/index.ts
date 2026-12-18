@@ -162,9 +162,48 @@ export const roomSchema = z.object({
     h: z.number(),
   }),
   imageVariant: z.enum(['focus', 'huddle', 'boardroom', 'theater', 'event']),
+  imageUrl: z.string().max(320_000).optional(),
+  rating: z.number().min(1).max(5).default(4.8),
+  reviewCount: z.number().int().min(0).default(24),
+  featuredBadge: z.string().max(40).optional(),
   active: z.boolean().default(true),
 });
 export type Room = z.infer<typeof roomSchema>;
+
+export const roomImageUrlSchema = z
+  .string()
+  .max(320_000, 'Compressed image exceeds 240 KB limit for Redis storage.')
+  .refine(
+    (val) => {
+      if (!val) return true;
+      return (
+        val.startsWith('/images/') ||
+        val.startsWith('https://') ||
+        val.startsWith('http://') ||
+        /^data:image\/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$/.test(val)
+      );
+    },
+    'Image must be a valid https:// URL, local preset, or uploaded JPG/PNG/WebP photo.',
+  );
+
+export const adminRoomSaveInputSchema = z.object({
+  roomId: z.string().min(1).optional(),
+  locationId: z.string().min(1, 'Select a Central Jakarta hub'),
+  code: z.string().trim().min(3, 'Room code is required').max(24),
+  name: z.string().trim().min(2, 'Room name is required').max(80),
+  type: roomTypeSchema,
+  capacity: z.number().int().min(1, 'Minimum 1 person').max(200),
+  hourlyRateIdr: z.number().int().min(50_000, 'Minimum rate is Rp 50.000/h').max(25_000_000),
+  description: z.string().trim().min(10, 'Add a short room description').max(400),
+  amenities: z.array(z.string().trim().min(1).max(60)).min(1, 'Add at least 1 amenity').max(14),
+  rating: z.number().min(1).max(5),
+  reviewCount: z.number().int().min(0).max(9999),
+  featuredBadge: z.string().trim().max(40).optional().or(z.literal('')),
+  imageVariant: z.enum(['focus', 'huddle', 'boardroom', 'theater', 'event']),
+  imageUrl: roomImageUrlSchema.optional().or(z.literal('')),
+  active: z.boolean(),
+});
+export type AdminRoomSaveInput = z.infer<typeof adminRoomSaveInputSchema>;
 
 export const bookingStatusSchema = z.enum([
   'pending_payment',

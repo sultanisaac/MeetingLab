@@ -164,10 +164,24 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       await tenantPage.goto('/portal/billing');
       await expect(tenantPage.getByText(/Recurring payment retry/i)).toBeVisible();
 
+      // Admin Room CMS: edit a room's rating, badge & price in /admin/rooms and verify live on /rooms
+      await adminPage.goto('/admin/rooms');
+      await adminPage.getByTestId('admin-edit-room-room-kbs-03').click();
+      await adminPage.getByLabel('Room name *').fill('Boardroom B · Meridian VIP');
+      await adminPage.getByLabel('Rating (1.0–5.0)').fill('5.0');
+      await adminPage.getByLabel('Highlight badge (optional)').fill('Pitch Ready');
+      await adminPage.getByTestId('room-editor-save').click();
+      await expect(adminPage.getByRole('dialog')).toBeHidden();
+      await expect(adminPage.getByText(/Boardroom B · Meridian VIP/i).first()).toBeVisible();
+
+      await adminPage.goto('/rooms');
+      await expect(adminPage.getByText('Boardroom B · Meridian VIP')).toBeVisible();
+      await expect(adminPage.getByText('Pitch Ready').first()).toBeVisible();
+
       // Cleanly reset demo data at end of test suite
       await adminPage.goto('/admin/demo');
       await adminPage.getByTestId('demo-reset-data').click();
-      await expect(adminPage.getByText(/Demo data reset/i).first()).toBeVisible();
+      await expect(adminPage.getByText(/Demo data reset/i).first()).toBeVisible({ timeout: 35_000 });
     } finally {
       await adminContext.close();
       await tenantContext.close();

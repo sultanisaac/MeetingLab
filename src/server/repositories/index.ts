@@ -7,7 +7,10 @@ import { createRedisRepositories } from './store-redis';
 const globalForRepos = globalThis as unknown as {
   __meetingLabRepos?: MeetingLabRepositories;
   __meetingLabSeedPromise?: Promise<void> | null;
+  __meetingLabSeededCheckedAt?: number;
 };
+
+const SEED_CHECK_CACHE_MS = 60_000;
 
 /**
  * Returns the active MeetingLab repository facade:
@@ -28,16 +31,27 @@ export async function getRepositories(opts?: {
   const repos = globalForRepos.__meetingLabRepos;
 
   if (!opts?.skipAutoSeed) {
-    const seeded = await repos.isSeeded();
-    if (!seeded) {
-      if (!globalForRepos.__meetingLabSeedPromise) {
-        globalForRepos.__meetingLabSeedPromise = resetAndSeedStore(repos)
-          .then(() => undefined)
-          .finally(() => {
-            globalForRepos.__meetingLabSeedPromise = null;
-          });
+    const now = Date.now();
+    const recentlyVerified =
+      typeof globalForRepos.__meetingLabSeededCheckedAt === 'number' &&
+      now - globalForRepos.__meetingLabSeededCheckedAt < SEED_CHECK_CACHE_MS;
+
+    if (!recentlyVerified) {
+      const seeded = await repos.isSeeded();
+      if (seeded) {
+        globalForRepos.__meetingLabSeededCheckedAt = now;
+      } else {
+        if (!globalForRepos.__meetingLabSeedPromise) {
+          globalForRepos.__meetingLabSeedPromise = resetAndSeedStore(repos)
+            .then(() => {
+              globalForRepos.__meetingLabSeededCheckedAt = Date.now();
+            })
+            .finally(() => {
+              globalForRepos.__meetingLabSeedPromise = null;
+            });
+        }
+        await globalForRepos.__meetingLabSeedPromise;
       }
-      await globalForRepos.__meetingLabSeedPromise;
     }
   }
 

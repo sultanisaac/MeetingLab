@@ -11,13 +11,16 @@ import {
   getJakartaNowParts,
 } from '@/domain/format';
 import { getMemberHourlyRateIdr } from '@/domain/pricing';
+import { slugifyRoomName } from '@/domain/rooms';
 import {
+  adminRoomSaveInputSchema,
   leadStatusSchema,
   logMailInputSchema,
   type Booking,
   type Invoice,
   type LeadStatus,
   type MailItem,
+  type Room,
 } from '@/domain/schemas';
 import { requireAdmin } from '@/server/auth/session';
 import { getRepositories } from '@/server/repositories';
@@ -27,9 +30,11 @@ export interface AdminActionResult {
   ok: boolean;
   error?: string;
   message?: string;
+  room?: Room;
 }
 
-function revalidateAllAdminAndPortal() {
+function revalidateAllAdminAndPortal(extraSlug?: string) {
+  revalidatePath('/');
   revalidatePath('/admin');
   revalidatePath('/admin/tenants');
   revalidatePath('/admin/rooms');
@@ -41,6 +46,11 @@ function revalidateAllAdminAndPortal() {
   revalidatePath('/portal/bookings');
   revalidatePath('/portal/billing');
   revalidatePath('/rooms');
+  revalidatePath('/book');
+  revalidatePath('/locations');
+  if (extraSlug) {
+    revalidatePath(`/rooms/${extraSlug}`);
+  }
 }
 
 export async function checkInBookingAction(bookingId: string): Promise<AdminActionResult> {
@@ -160,10 +170,155 @@ export async function updateRoomConfigAction(params: {
     active: params.active,
   });
 
-  revalidateAllAdminAndPortal();
+  revalidateAllAdminAndPortal(room.slug);
   return {
     ok: true,
     message: `Updated ${room.code} to ${formatIDR(rounded)}/h (member ${formatIDR(getMemberHourlyRateIdr(rounded))}/h).`,
+  };
+}
+
+export async function saveRoomDetailsAction(rawInput: unknown): Promise<AdminActionResult> {
+  await requireAdmin();
+  const parsed = adminRoomSaveInputSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? 'Please check the room details and try again.',
+    };
+  }
+
+  const input = parsed.data;
+  const repos = await getRepositories();
+  const [location, allRooms] = await Promise.all([
+    repos.locations.findById(input.locationId),
+    repos.rooms.listAll(),
+  ]);
+  if (!location) {
+    return { ok: false, error: 'Selected Central Jakarta hub not found.' };
+  }
+
+  const normalizedCode = input.code.toUpperCase();
+  const duplicateCode = allRooms.find(
+    (r) => r.code.toUpperCase() === normalizedCode && r.id !== input.roomId,
+  );
+  if (duplicateCode) {
+    return {
+      ok: false,
+      error: `Room code ${normalizedCode} is already used by ${duplicateCode.name}.`,
+    };
+  }
+
+  const roundedRate = Math.round(input.hourlyRateIdr);
+  const memberRate = getMemberHourlyRateIdr(roundedRate);
+  const cleanedAmenities = Array.from(
+    new Set(input.amenities.map((a) => a.trim()).filter(Boolean)),
+  );
+  const cleanedImageUrl = input.imageUrl?.trim() ? input.imageUrl.trim() : undefined;
+  const cleanedBadge = input.featuredBadge?.trim() ? input.featuredBadge.trim() : undefined;
+  const roundedRating = Math.round(input.rating * 10) / 10;
+
+  if (input.roomId) {
+    const existing = allRooms.find((r) => r.id === input.roomId);
+    if (!existing) {
+      return { ok: false, error: 'Room not found.' };
+    }
+
+    const updated: Room = {
+      ...existing,
+      locationId: input.locationId,
+      code: normalizedCode,
+      name: input.name,
+      type: input.type,
+      capacity: input.capacity,
+      hourlyRateIdr: roundedRate,
+      memberHourlyRateIdr: memberRate,
+      description: input.description,
+      amenities: cleanedAmenities,
+      rating: roundedRating,
+      reviewCount: input.reviewCount,
+      featuredBadge: cleanedBadge,
+      imageVariant: input.imageVariant,
+      imageUrl: cleanedImageUrl,
+      active: input.active,
+    };
+
+    await repos.rooms.save(updated);
+    revalidateAllAdminAndPortal(updated.slug);
+    return {
+      ok: true,
+      room: updated,
+      message: `Saved ${updated.name} (${updated.code}) — live immediately on /rooms.`,
+    };
+  }
+
+  // Create a brand-new room
+  const baseSlug = slugifyRoomName(location.shortName, input.name);
+  let slug = baseSlug;
+  let suffix = 2;
+  while (allRooms.some((r) => r.slug === slug)) {
+    slug = `${baseSlug}-${suffix}`;
+    suffix += 1;
+  }
+
+  const siblingCount = allRooms.filter((r) => r.locationId === input.locationId).length;
+  const newRoom: Room = {
+    id: `room-custom-${crypto.randomUUID().slice(0, 8)}`,
+    slug,
+    code: normalizedCode,
+    locationId: input.locationId,
+    name: input.name,
+    type: input.type,
+    capacity: input.capacity,
+    hourlyRateIdr: roundedRate,
+    memberHourlyRateIdr: memberRate,
+    amenities: cleanedAmenities,
+    description: input.description,
+    floorPosition: {
+      zone: siblingCount % 2 === 0 ? 'North Annex' : 'South Annex',
+      x: 10 + (siblingCount % 3) * 28,
+      y: 54,
+      w: 24,
+      h: 32,
+    },
+    imageVariant: input.imageVariant,
+    imageUrl: cleanedImageUrl,
+    rating: roundedRating,
+    reviewCount: input.reviewCount,
+    featuredBadge: cleanedBadge,
+    active: input.active,
+  };
+
+  await repos.rooms.save(newRoom);
+  revalidateAllAdminAndPortal(newRoom.slug);
+  return {
+    ok: true,
+    room: newRoom,
+    message: `Created ${newRoom.name} (${newRoom.code}) — now live in /rooms and /book.`,
+  };
+}
+
+export async function deleteRoomAction(roomId: string): Promise<AdminActionResult> {
+  await requireAdmin();
+  const repos = await getRepositories();
+  const allRooms = await repos.rooms.listAll();
+  const target = allRooms.find((r) => r.id === roomId);
+  if (!target) {
+    return { ok: false, error: 'Room not found.' };
+  }
+
+  const remainingActive = allRooms.filter((r) => r.id !== roomId && r.active).length;
+  if (remainingActive === 0) {
+    return {
+      ok: false,
+      error: 'At least one active bookable room must remain available.',
+    };
+  }
+
+  await repos.rooms.delete(roomId);
+  revalidateAllAdminAndPortal(target.slug);
+  return {
+    ok: true,
+    message: `Removed ${target.name} (${target.code}) from inventory.`,
   };
 }
 
@@ -204,9 +359,15 @@ export async function updateLeadStatusAction(
 
 // DEMO CONTROLS
 export async function adminResetDemoDataAction(): Promise<AdminActionResult> {
-  await requireAdmin();
+  const auth = await requireAdmin();
   const repos = await getRepositories({ skipAutoSeed: true });
   const summary = await resetAndSeedStore(repos);
+  // Restore the active admin session so resetting Redis does not sign the admin out mid-pitch
+  const remainingSec = Math.max(
+    3600,
+    Math.floor((new Date(auth.session.expiresAt).getTime() - Date.now()) / 1000),
+  );
+  await repos.sessions.create(auth.session, remainingSec);
   revalidateAllAdminAndPortal();
   return {
     ok: true,
@@ -232,94 +393,104 @@ export async function adminSimulateBillingCycleAction(): Promise<AdminActionResu
   let renewalsGenerated = 0;
   let failedRetryCompany = '';
 
-  // Renew up to 6 active subscriptions so demo stays crisp, ensuring PT Nusantara Kreatif Digital
-  // receives a visible renewal + failed→retry demonstration reflected immediately in Portal → Billing.
-  const activeSubs = subs.filter((s) => s.status !== 'cancelled').slice(0, 6);
+  // Renew up to 6 active subscriptions so demo stays crisp, ALWAYS putting PT Nusantara Kreatif Digital
+  // first (Redis SMEMBERS is unordered) so its failed→retry demo is 100% deterministic.
+  const activeSubs = subs
+    .filter((s) => s.status !== 'cancelled')
+    .sort((a, b) => {
+      if (a.companyId === 'comp-nusantara') return -1;
+      if (b.companyId === 'comp-nusantara') return 1;
+      return a.companyId.localeCompare(b.companyId);
+    })
+    .slice(0, 6);
 
-  for (const sub of activeSubs) {
-    const company = compMap.get(sub.companyId);
-    const plan = planMap.get(sub.planId);
-    if (!company || !plan) continue;
+  const results = await Promise.all(
+    activeSubs.map(async (sub) => {
+      const company = compMap.get(sub.companyId);
+      const plan = planMap.get(sub.planId);
+      if (!company || !plan) return { renewed: 0, retryCompany: '' };
 
-    const owners = await repos.users.listByCompany(company.id);
-    const owner = owners.find((u) => u.role === 'tenant_owner') ?? owners[0];
-    if (!owner) continue;
+      const [owners, invSeq] = await Promise.all([
+        repos.users.listByCompany(company.id),
+        repos.billing.nextInvoiceSequence(),
+      ]);
+      const owner = owners.find((u) => u.role === 'tenant_owner') ?? owners[0];
+      if (!owner) return { renewed: 0, retryCompany: '' };
 
-    const basePrice =
-      sub.cycle === 'yearly' ? plan.yearlyPriceIdr : plan.monthlyPriceIdr;
-    const taxIdr = Math.round(basePrice * PPN_RATE);
-    const invSeq = await repos.billing.nextInvoiceSequence();
-    const invoiceNumber = buildInvoiceNumber(invSeq);
+      const basePrice =
+        sub.cycle === 'yearly' ? plan.yearlyPriceIdr : plan.monthlyPriceIdr;
+      const taxIdr = Math.round(basePrice * PPN_RATE);
+      const invoiceNumber = buildInvoiceNumber(invSeq);
 
-    const isDemoRetryTarget = company.id === 'comp-nusantara';
+      const isDemoRetryTarget = company.id === 'comp-nusantara';
 
-    if (isDemoRetryTarget) {
-      failedRetryCompany = company.name;
-      const retryInvoice: Invoice = {
-        id: `inv-cycle-${crypto.randomUUID().slice(0, 8)}`,
-        invoiceNumber,
-        companyId: company.id,
-        userId: owner.id,
-        billedToName: company.name,
-        billedToEmail: owner.email,
-        type: 'renewal',
-        referenceId: sub.id,
-        lineItems: [
-          {
-            description: `${plan.name} Virtual Office — Auto-Renewal Cycle (Retry Scheduled)`,
-            quantity: 1,
-            unitPriceIdr: basePrice,
-            amountIdr: basePrice,
-          },
-        ],
-        subtotalIdr: basePrice,
-        taxIdr,
-        totalIdr: basePrice + taxIdr,
-        status: 'overdue',
-        dueDate: todayWib,
-        paidAt: null,
-        paymentChannel: null,
-        externalPaymentId: null,
-        createdAt: nowIso,
-      };
-      await repos.billing.saveInvoice(retryInvoice);
+      if (isDemoRetryTarget) {
+        const retryInvoice: Invoice = {
+          id: `inv-cycle-${crypto.randomUUID().slice(0, 8)}`,
+          invoiceNumber,
+          companyId: company.id,
+          userId: owner.id,
+          billedToName: company.name,
+          billedToEmail: owner.email,
+          type: 'renewal',
+          referenceId: sub.id,
+          lineItems: [
+            {
+              description: `${plan.name} Virtual Office — Auto-Renewal Cycle (Retry Scheduled)`,
+              quantity: 1,
+              unitPriceIdr: basePrice,
+              amountIdr: basePrice,
+            },
+          ],
+          subtotalIdr: basePrice,
+          taxIdr,
+          totalIdr: basePrice + taxIdr,
+          status: 'overdue',
+          dueDate: todayWib,
+          paidAt: null,
+          paymentChannel: null,
+          externalPaymentId: null,
+          createdAt: nowIso,
+        };
+        await Promise.all([
+          repos.billing.saveInvoice(retryInvoice),
+          repos.subscriptions.save({
+            ...sub,
+            status: 'retrying',
+            retryCount: sub.retryCount + 1,
+            updatedAt: nowIso,
+          }),
+          repos.companies.save({ ...company, status: 'past_due' }),
+          repos.notifications.add({
+            id: `notif-${crypto.randomUUID().slice(0, 8)}`,
+            userId: owner.id,
+            type: 'billing',
+            title: `Renewal payment failed — auto-retry scheduled`,
+            body: `Invoice ${invoiceNumber} (${formatIDR(retryInvoice.totalIdr)}) could not auto-debit. Pay manually via Xendit to avoid interruption.`,
+            href: '/portal/billing',
+            read: false,
+            createdAt: nowIso,
+          }),
+          repos.outbox.push({
+            id: `email-${crypto.randomUUID().slice(0, 8)}`,
+            to: owner.email,
+            subject: `[MeetingLab Action Required] Renewal ${invoiceNumber} failed — retry in 3 days`,
+            template: 'payment_retry',
+            previewText: `Xendit recurring attempt failed for ${company.name}. Settle manually anytime.`,
+            bodyLines: [
+              `Hi ${owner.name},`,
+              `Our scheduled Xendit recurring charge for ${plan.name} (${formatIDR(retryInvoice.totalIdr)}) failed.`,
+              'Xendit will automatically retry in 3 days, or you can settle immediately via QRIS / Virtual Account in Portal → Billing.',
+            ],
+            ctaLabel: 'Pay Renewal Invoice Now',
+            ctaHref: '/portal/billing',
+            metadata: { invoiceNumber, retryCount: String(sub.retryCount + 1) },
+            createdAt: nowIso,
+          }),
+        ]);
+        return { renewed: 0, retryCompany: company.name };
+      }
 
-      await repos.subscriptions.save({
-        ...sub,
-        status: 'retrying',
-        retryCount: sub.retryCount + 1,
-        updatedAt: nowIso,
-      });
-      await repos.companies.save({ ...company, status: 'past_due' });
-
-      await repos.notifications.add({
-        id: `notif-${crypto.randomUUID().slice(0, 8)}`,
-        userId: owner.id,
-        type: 'billing',
-        title: `Renewal payment failed — auto-retry scheduled`,
-        body: `Invoice ${invoiceNumber} (${formatIDR(retryInvoice.totalIdr)}) could not auto-debit. Pay manually via Xendit to avoid interruption.`,
-        href: '/portal/billing',
-        read: false,
-        createdAt: nowIso,
-      });
-
-      await repos.outbox.push({
-        id: `email-${crypto.randomUUID().slice(0, 8)}`,
-        to: owner.email,
-        subject: `[MeetingLab Action Required] Renewal ${invoiceNumber} failed — retry in 3 days`,
-        template: 'payment_retry',
-        previewText: `Xendit recurring attempt failed for ${company.name}. Settle manually anytime.`,
-        bodyLines: [
-          `Hi ${owner.name},`,
-          `Our scheduled Xendit recurring charge for ${plan.name} (${formatIDR(retryInvoice.totalIdr)}) failed.`,
-          'Xendit will automatically retry in 3 days, or you can settle immediately via QRIS / Virtual Account in Portal → Billing.',
-        ],
-        ctaLabel: 'Pay Renewal Invoice Now',
-        ctaHref: '/portal/billing',
-        metadata: { invoiceNumber, retryCount: String(sub.retryCount + 1) },
-        createdAt: nowIso,
-      });
-    } else {
       const nextPeriodEnd = addDaysToDateWib(
         sub.currentPeriodEnd,
         sub.cycle === 'yearly' ? 365 : 30,
@@ -351,20 +522,26 @@ export async function adminSimulateBillingCycleAction(): Promise<AdminActionResu
         externalPaymentId: `xnd_rec_${invSeq}`,
         createdAt: nowIso,
       };
-      await repos.billing.saveInvoice(paidInvoice);
+      await Promise.all([
+        repos.billing.saveInvoice(paidInvoice),
+        repos.subscriptions.save({
+          ...sub,
+          status: 'active',
+          currentPeriodStart: sub.currentPeriodEnd,
+          currentPeriodEnd: nextPeriodEnd,
+          nextBillingDate: nextPeriodEnd,
+          retryCount: 0,
+          updatedAt: nowIso,
+        }),
+        repos.companies.save({ ...company, status: 'active' }),
+      ]);
+      return { renewed: 1, retryCompany: '' };
+    }),
+  );
 
-      await repos.subscriptions.save({
-        ...sub,
-        status: 'active',
-        currentPeriodStart: sub.currentPeriodEnd,
-        currentPeriodEnd: nextPeriodEnd,
-        nextBillingDate: nextPeriodEnd,
-        retryCount: 0,
-        updatedAt: nowIso,
-      });
-      await repos.companies.save({ ...company, status: 'active' });
-      renewalsGenerated += 1;
-    }
+  for (const r of results) {
+    renewalsGenerated += r.renewed;
+    if (r.retryCompany) failedRetryCompany = r.retryCompany;
   }
 
   revalidateAllAdminAndPortal();

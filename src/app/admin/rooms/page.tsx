@@ -10,9 +10,13 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminRoomsPage() {
+export default async function AdminRoomsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ edit?: string }>;
+}) {
   await requireAdmin();
-  const repos = await getRepositories();
+  const [query, repos] = await Promise.all([searchParams, getRepositories()]);
   const [rooms, locations] = await Promise.all([
     repos.rooms.listAll(),
     repos.locations.listAll(),
@@ -24,6 +28,7 @@ export default async function AdminRoomsPage() {
         rooms={rooms}
         locations={locations}
         todayWib={getJakartaNowParts().dateWib}
+        initialEditRoomId={query.edit}
       />
     </div>
   );

@@ -20,6 +20,7 @@ import type {
   ConfirmBookingWithHoldResult,
   HoldAcquireResult,
   MeetingLabRepositories,
+  RoomDaySignals,
 } from './interfaces';
 
 interface ExpiringValue<T> {
@@ -279,6 +280,9 @@ export function createMemoryRepositories(isolated = false): MeetingLabRepositori
       async save(room) {
         state.rooms.set(room.id, room);
         return room;
+      },
+      async delete(id) {
+        state.rooms.delete(id);
       },
       async getBlockedSlots(roomId, dateWib) {
         return [...(state.blockedSlots.get(`${roomId}:${dateWib}`) ?? [])];
@@ -573,6 +577,30 @@ export function createMemoryRepositories(isolated = false): MeetingLabRepositori
       async listRecent(limit = 40) {
         return state.outbox.slice(0, limit);
       },
+    },
+
+    async getDaySignalsForRooms(roomIds, dateWib) {
+      const output: Record<string, RoomDaySignals> = {};
+      for (const roomId of roomIds) {
+        const holds: RoomDaySignals['holds'] = [];
+        const prefix = `${roomId}|${dateWib}|`;
+        for (const [key, entry] of state.holdSlotLocks.entries()) {
+          if (!key.startsWith(prefix)) continue;
+          if (isExpired(entry.expiresAtMs)) {
+            state.holdSlotLocks.delete(key);
+            continue;
+          }
+          holds.push({
+            slotKey: key.slice(prefix.length),
+            userId: entry.value.userId,
+            holdId: entry.value.holdId,
+            expiresAt: entry.value.expiresAt,
+          });
+        }
+        const blockedSlots = [...(state.blockedSlots.get(`${roomId}|${dateWib}`) ?? [])];
+        output[roomId] = { holds, blockedSlots };
+      }
+      return output;
     },
 
     async isSeeded() {

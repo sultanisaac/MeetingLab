@@ -4,6 +4,8 @@ import { timingSafeCompareToken } from '@/server/payments/mock-xendit';
 import { getRepositories } from '@/server/repositories';
 import { resetAndSeedStore } from '@/server/seed/reset';
 
+export const maxDuration = 60;
+
 async function handleReset(request: NextRequest) {
   const { cronSecret } = getAppConfig();
   const authHeader = request.headers.get('authorization');

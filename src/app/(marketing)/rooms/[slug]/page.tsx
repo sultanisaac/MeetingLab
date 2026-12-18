@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import {
   ArrowLeft,
@@ -8,25 +7,20 @@ import {
   CheckCircle2,
   Clock,
   MapPin,
+  Pencil,
+  Star,
   TrainFront,
   Users,
 } from 'lucide-react';
 import { computeDailyAvailability, findNextAvailableHourLabel } from '@/domain/availability';
 import { formatIDR, getJakartaNowParts } from '@/domain/format';
-import type { Room } from '@/domain/schemas';
+import { getCurrentAuth } from '@/server/auth/session';
 import { getRepositories } from '@/server/repositories';
+import { RoomImage } from '@/components/rooms/room-image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
 export const dynamic = 'force-dynamic';
-
-const ROOM_IMAGE_MAP: Record<Room['imageVariant'], string> = {
-  focus: '/images/rooms/focus.svg',
-  huddle: '/images/rooms/huddle.svg',
-  boardroom: '/images/rooms/boardroom.svg',
-  theater: '/images/rooms/theater.svg',
-  event: '/images/rooms/event.svg',
-};
 
 export async function generateMetadata({
   params,
@@ -49,9 +43,10 @@ export default async function RoomDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const repos = await getRepositories();
+  const [repos, auth] = await Promise.all([getRepositories(), getCurrentAuth()]);
   const room = await repos.rooms.findBySlug(slug);
   if (!room) notFound();
+  const isAdmin = auth?.user.role === 'admin';
 
   const todayWib = getJakartaNowParts().dateWib;
   const [location, siblingRooms, roomBookings, holds, blocked] = await Promise.all([
@@ -80,20 +75,39 @@ export default async function RoomDetailPage({
       {/* Crisp Light Architectural Header Band */}
       <div className="border-b border-neutral-200 bg-blueprint-light py-10 text-navy-900">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <Link
-            href="/rooms"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-steel-600 hover:text-navy-900"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to all 14 rooms
-          </Link>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link
+              href="/rooms"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-steel-600 hover:text-navy-900"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to all rooms
+            </Link>
+            {isAdmin ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link href={`/admin/rooms?edit=${room.id}`}>
+                  <Pencil className="h-3.5 w-3.5 text-steel-600" />
+                  Edit this room in Admin
+                </Link>
+              </Button>
+            ) : null}
+          </div>
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
             <Badge variant="signal" className="font-lab">
               {room.code}
             </Badge>
+            {room.featuredBadge ? (
+              <Badge variant="signal" className="bg-signal-500 text-ink">
+                {room.featuredBadge}
+              </Badge>
+            ) : null}
             <Badge variant="neutral">{location?.name}</Badge>
             <Badge variant="neutral">
               <Users className="h-3 w-3" /> Up to {room.capacity} pax
+            </Badge>
+            <Badge variant="neutral" className="font-lab">
+              <Star className="h-3 w-3 fill-signal-500 text-signal-600" />
+              {(room.rating ?? 4.8).toFixed(1)} ({room.reviewCount ?? 24} reviews)
             </Badge>
           </div>
           <h1 className="mt-3 text-h1 text-navy-900">{room.name}</h1>
@@ -107,13 +121,11 @@ export default async function RoomDetailPage({
         <div className="space-y-6 lg:col-span-7">
           <div className="overflow-hidden rounded-[22px] border border-neutral-200 bg-navy-800">
             <div className="relative aspect-[16/10] w-full">
-              <Image
-                src={ROOM_IMAGE_MAP[room.imageVariant]}
-                alt={`${room.name} layout`}
-                fill
+              <RoomImage
+                room={room}
+                alt={`${room.name} meeting room`}
                 priority
                 sizes="(max-width: 1024px) 100vw, 58vw"
-                className="object-cover"
               />
             </div>
           </div>

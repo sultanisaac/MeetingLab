@@ -25,11 +25,14 @@ export function getAppConfig(): AppConfig {
       ? 'xendit_test'
       : 'mock';
 
+  const vercelUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
+  const resolvedAppUrl =
+    process.env.APP_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (vercelUrl ? `https://${vercelUrl}` : 'http://localhost:3000');
+
   return {
-    appUrl: (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(
-      /\/+$/,
-      '',
-    ),
+    appUrl: resolvedAppUrl.replace(/\/+$/, ''),
     demoMode: process.env.DEMO_MODE !== 'false',
     paymentMode,
     redisUrl,

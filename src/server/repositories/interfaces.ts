@@ -16,6 +16,13 @@ import type {
   User,
 } from '@/domain/schemas';
 
+import type { SeedDataset } from '@/server/seed/data';
+
+export interface RoomDaySignals {
+  holds: Array<{ slotKey: string; userId: string; holdId: string; expiresAt: string }>;
+  blockedSlots: string[];
+}
+
 export interface HoldAcquireResult {
   acquired: boolean;
   hold?: SlotHold;
@@ -77,6 +84,7 @@ export interface RoomRepository {
   listAll(): Promise<Room[]>;
   listByLocation(locationId: string): Promise<Room[]>;
   save(room: Room): Promise<Room>;
+  delete(id: string): Promise<void>;
   getBlockedSlots(roomId: string, dateWib: string): Promise<string[]>;
   setBlockedSlots(roomId: string, dateWib: string, slots: string[]): Promise<void>;
 }
@@ -180,6 +188,11 @@ export interface MeetingLabRepositories {
   leads: LeadRepository;
   webhookEvents: WebhookEventRepository;
   outbox: DemoOutboxRepository;
+  getDaySignalsForRooms(
+    roomIds: string[],
+    dateWib: string,
+  ): Promise<Record<string, RoomDaySignals>>;
+  bulkSeed?(dataset: SeedDataset): Promise<void>;
   isSeeded(): Promise<boolean>;
   markSeeded(): Promise<void>;
   clearAll(): Promise<void>;

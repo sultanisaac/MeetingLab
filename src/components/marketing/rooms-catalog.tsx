@@ -2,10 +2,10 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-import { Users, MapPin, Clock, Sparkles, ArrowRight, RotateCcw } from 'lucide-react';
+import { Users, MapPin, Clock, Sparkles, ArrowRight, RotateCcw, Star, Pencil } from 'lucide-react';
 import { formatIDR } from '@/domain/format';
 import type { Location, Room } from '@/domain/schemas';
+import { RoomImage } from '@/components/rooms/room-image';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/skeleton';
@@ -18,28 +18,24 @@ export interface RoomCatalogEntry {
   availableNow: boolean;
 }
 
-const ROOM_IMAGE_MAP: Record<Room['imageVariant'], string> = {
-  focus: '/images/rooms/focus.svg',
-  huddle: '/images/rooms/huddle.svg',
-  boardroom: '/images/rooms/boardroom.svg',
-  theater: '/images/rooms/theater.svg',
-  event: '/images/rooms/event.svg',
-};
+const ANY_PRICE_CAP = 50_000_000;
 
 export function RoomsCatalog({
   entries,
   locations,
   initialLocation = 'all',
   initialMinCapacity = 0,
+  isAdmin = false,
 }: {
   entries: RoomCatalogEntry[];
   locations: Location[];
   initialLocation?: string;
   initialMinCapacity?: number;
+  isAdmin?: boolean;
 }) {
   const [locationFilter, setLocationFilter] = React.useState<string>(initialLocation);
   const [minCapacity, setMinCapacity] = React.useState<number>(initialMinCapacity);
-  const [maxPrice, setMaxPrice] = React.useState<number>(1_000_000);
+  const [maxPrice, setMaxPrice] = React.useState<number>(ANY_PRICE_CAP);
   const [amenityQuery, setAmenityQuery] = React.useState<string>('all');
   const [availableNowOnly, setAvailableNowOnly] = React.useState<boolean>(false);
 
@@ -70,7 +66,7 @@ export function RoomsCatalog({
   const resetFilters = () => {
     setLocationFilter('all');
     setMinCapacity(0);
-    setMaxPrice(1_000_000);
+    setMaxPrice(ANY_PRICE_CAP);
     setAmenityQuery('all');
     setAvailableNowOnly(false);
   };
@@ -157,10 +153,11 @@ export function RoomsCatalog({
               onChange={(e) => setMaxPrice(Number(e.target.value))}
               className="h-10 w-full rounded-[8px] border border-neutral-300 bg-neutral-0 px-3 text-sm font-medium text-navy-900"
             >
-              <option value={1_000_000}>Any rate (up to Rp 950.000/h)</option>
+              <option value={ANY_PRICE_CAP}>Any hourly rate</option>
               <option value={150_000}>Up to Rp 150.000/h</option>
               <option value={275_000}>Up to Rp 275.000/h</option>
               <option value={450_000}>Up to Rp 450.000/h</option>
+              <option value={1_000_000}>Up to Rp 1.000.000/h</option>
             </select>
           </div>
 
@@ -219,17 +216,20 @@ export function RoomsCatalog({
               className="group flex flex-col overflow-hidden rounded-[22px] border border-neutral-200 bg-neutral-0 transition-colors hover:border-navy-700"
             >
               <div className="relative aspect-[16/10] w-full overflow-hidden bg-navy-800">
-                <Image
-                  src={ROOM_IMAGE_MAP[room.imageVariant]}
-                  alt={`${room.name} meeting room schematic at ${location.name}`}
-                  fill
-                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                  className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                <RoomImage
+                  room={room}
+                  alt={`${room.name} meeting room at ${location.name}`}
+                  className="transition-transform duration-300 group-hover:scale-[1.03]"
                 />
-                <div className="absolute left-3 top-3 flex items-center gap-2">
+                <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5">
                   <span className="rounded-full bg-navy-950/90 px-2.5 py-1 font-lab text-[11px] font-bold text-signal-500 border border-line-400/60">
                     {room.code}
                   </span>
+                  {room.featuredBadge ? (
+                    <span className="rounded-full bg-signal-500 px-2.5 py-1 text-[11px] font-bold text-ink">
+                      {room.featuredBadge}
+                    </span>
+                  ) : null}
                   {availableNow ? (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-navy-950/90 px-2.5 py-1 text-[11px] font-semibold text-neutral-0 border border-success/50">
                       <span className="h-2 w-2 rounded-full bg-success" />
@@ -237,6 +237,24 @@ export function RoomsCatalog({
                     </span>
                   ) : null}
                 </div>
+
+                {/* Live Rating Pill */}
+                <div className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full border border-line-400/50 bg-navy-950/90 px-2.5 py-1 font-lab text-[11px] font-bold text-neutral-0">
+                  <Star className="h-3 w-3 fill-signal-500 text-signal-500" />
+                  <span>{(room.rating ?? 4.8).toFixed(1)}</span>
+                  <span className="text-neutral-300">({room.reviewCount ?? 24})</span>
+                </div>
+
+                {isAdmin ? (
+                  <Link
+                    href={`/admin/rooms?edit=${room.id}`}
+                    className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-neutral-0/95 px-2.5 py-1 text-[11px] font-bold text-navy-900 shadow-sm transition-colors hover:bg-signal-500 hover:text-ink"
+                    title={`Edit ${room.name} in Admin`}
+                  >
+                    <Pencil className="h-3 w-3" />
+                    Edit
+                  </Link>
+                ) : null}
               </div>
 
               <div className="flex flex-1 flex-col justify-between p-5">
