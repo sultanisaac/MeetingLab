@@ -31,6 +31,12 @@ describe('Room CMS Validation & Image Resolution', () => {
     expect(
       adminRoomSaveInputSchema.safeParse({
         ...validPayload,
+        imageUrl: 'https://abc123.public.blob.vercel-storage.com/meetinglab/rooms/boardroom-b.webp',
+      }).success,
+    ).toBe(true);
+    expect(
+      adminRoomSaveInputSchema.safeParse({
+        ...validPayload,
         imageUrl: 'data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=',
       }).success,
     ).toBe(true);

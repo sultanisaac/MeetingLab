@@ -1,6 +1,7 @@
 'use server';
 
 import crypto from 'node:crypto';
+import { del } from '@vercel/blob';
 import { revalidatePath } from 'next/cache';
 import { PPN_RATE } from '@/domain/constants';
 import {
@@ -23,8 +24,33 @@ import {
   type Room,
 } from '@/domain/schemas';
 import { requireAdmin } from '@/server/auth/session';
+import { getAppConfig } from '@/server/config';
 import { getRepositories } from '@/server/repositories';
 import { resetAndSeedStore } from '@/server/seed/reset';
+
+function isVercelBlobUrl(url: string | undefined): url is string {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && parsed.hostname.endsWith('.public.blob.vercel-storage.com');
+  } catch {
+    return false;
+  }
+}
+
+async function cleanupOrphanedVercelBlob(
+  oldUrl: string | undefined,
+  otherRooms: Room[],
+): Promise<void> {
+  if (!getAppConfig().useVercelBlob || !isVercelBlobUrl(oldUrl)) return;
+  const stillReferenced = otherRooms.some((r) => r.imageUrl === oldUrl);
+  if (stillReferenced) return;
+  try {
+    await del(oldUrl);
+  } catch {
+    // Non-blocking cleanup: never fail room updates if blob delete hiccups
+  }
+}
 
 export interface AdminActionResult {
   ok: boolean;
@@ -243,6 +269,12 @@ export async function saveRoomDetailsAction(rawInput: unknown): Promise<AdminAct
     };
 
     await repos.rooms.save(updated);
+    if (existing.imageUrl && existing.imageUrl !== updated.imageUrl) {
+      await cleanupOrphanedVercelBlob(
+        existing.imageUrl,
+        allRooms.filter((r) => r.id !== updated.id),
+      );
+    }
     revalidateAllAdminAndPortal(updated.slug);
     return {
       ok: true,
@@ -315,6 +347,10 @@ export async function deleteRoomAction(roomId: string): Promise<AdminActionResul
   }
 
   await repos.rooms.delete(roomId);
+  await cleanupOrphanedVercelBlob(
+    target.imageUrl,
+    allRooms.filter((r) => r.id !== roomId),
+  );
   revalidateAllAdminAndPortal(target.slug);
   return {
     ok: true,

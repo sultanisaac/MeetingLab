@@ -84,6 +84,7 @@ Copy `.env.example` to `.env.local` when connecting Upstash Redis or Xendit Test
 ```env
 KV_REST_API_URL=
 KV_REST_API_TOKEN=
+BLOB_READ_WRITE_TOKEN=
 PAYMENT_MODE=mock
 XENDIT_SECRET_KEY=
 XENDIT_CALLBACK_TOKEN=meetinglab-demo-callback-token
@@ -104,6 +105,11 @@ DEMO_MODE=true
    pnpm seed
    ```
 4. Nightly demo resets are pre-configured in `vercel.json` at `0 20 * * *` UTC (**03:00 WIB**) calling `/api/cron/reset-demo` authenticated via `CRON_SECRET`.
+
+### Connecting Vercel Blob for Room Photo Uploads
+1. In your Vercel project → **Storage** → **Create Storage** → **Blob** (choose **Public** access) and attach it so `BLOB_READ_WRITE_TOKEN` is injected.
+2. Pull into `.env.local` (`vercel env pull .env.local`) for local uploads.
+3. Admins can now upload JPG/PNG/WebP/AVIF room photos in `/admin/rooms` straight to Vercel Blob CDN via `POST /api/admin/upload` (with automatic orphan cleanup on replace/delete). When `BLOB_READ_WRITE_TOKEN` is omitted locally, MeetingLab automatically falls back to browser-compressed uploads.
 
 ### Switching to Xendit Test Mode (`PAYMENT_MODE=xendit_test`)
 1. In your [Xendit Dashboard](https://dashboard.xendit.co/) (Test Mode), create a Secret API Key with **Invoices** and **Recurring** write permissions and set `XENDIT_SECRET_KEY`.

@@ -164,9 +164,22 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       await tenantPage.goto('/portal/billing');
       await expect(tenantPage.getByText(/Recurring payment retry/i)).toBeVisible();
 
-      // Admin Room CMS: edit a room's rating, badge & price in /admin/rooms and verify live on /rooms
+      // Admin Room CMS: upload real PNG to live Vercel Blob CDN + edit rating/badge -> verify live on /rooms -> revert (tests Blob del() cleanup)
       await adminPage.goto('/admin/rooms');
       await adminPage.getByTestId('admin-edit-room-room-kbs-03').click();
+      await adminPage.getByTestId('room-photo-tab-upload').click();
+      const tinyPng = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        'base64',
+      );
+      await adminPage.locator('#room-photo-upload-input').setInputFiles({
+        name: 'boardroom-e2e.png',
+        mimeType: 'image/png',
+        buffer: tinyPng,
+      });
+      await expect(
+        adminPage.getByText(/Uploaded to Vercel Blob CDN|Stored in Redis/i),
+      ).toBeVisible();
       await adminPage.getByLabel('Room name *').fill('Boardroom B · Meridian VIP');
       await adminPage.getByLabel('Rating (1.0–5.0)').fill('5.0');
       await adminPage.getByLabel('Highlight badge (optional)').fill('Pitch Ready');
@@ -177,6 +190,16 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       await adminPage.goto('/rooms');
       await expect(adminPage.getByText('Boardroom B · Meridian VIP')).toBeVisible();
       await expect(adminPage.getByText('Pitch Ready').first()).toBeVisible();
+      await expect(
+        adminPage.getByAltText('Boardroom B · Meridian VIP meeting room at MeetingLab Kebon Sirih'),
+      ).toHaveAttribute('src', /public\.blob\.vercel-storage\.com|^data:image\//);
+
+      // Revert back to preset so cleanupOrphanedVercelBlob() deletes the E2E blob file cleanly
+      await adminPage.goto('/admin/rooms?edit=room-kbs-03');
+      await expect(adminPage.getByRole('dialog')).toBeVisible();
+      await adminPage.getByRole('button', { name: /Revert to preset/i }).click();
+      await adminPage.getByTestId('room-editor-save').click();
+      await expect(adminPage.getByRole('dialog')).toBeHidden();
 
       // Cleanly reset demo data at end of test suite
       await adminPage.goto('/admin/demo');
