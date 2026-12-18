@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" fill="none">
+  <rect width="800" height="500" fill="#1F3947"/>
+  <defs>
+    <pattern id="g" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" stroke="#596772" stroke-opacity="0.22" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="500" fill="url(#g)"/>
+  <!-- Room container -->
+  <rect x="90" y="60" width="620" height="345" rx="20" fill="#162733" stroke="#596772" stroke-width="2"/>
+  <!-- Glass Whiteboard left -->
+  <rect x="120" y="100" width="200" height="130" rx="8" fill="#253746" stroke="#325B71" stroke-width="2"/>
+  <path d="M145 140 H245 M145 162 H285 M145 184 H215" stroke="#E9EBED" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+  <rect x="248" y="176" width="46" height="28" rx="4" fill="#FDC417" fill-opacity="0.2" stroke="#FDC417" stroke-width="1.5"/>
+  <!-- 55" 4K Display right -->
+  <rect x="355" y="96" width="325" height="145" rx="10" fill="#1A2732" stroke="#FDC417" stroke-width="2"/>
+  <rect x="380" y="122" width="110" height="60" rx="6" fill="#253746"/>
+  <rect x="506" y="122" width="148" height="24" rx="4" fill="#325B71"/>
+  <rect x="506" y="156" width="112" height="16" rx="4" fill="#FDC417" fill-opacity="0.7"/>
+  <rect x="380" y="196" width="274" height="18" rx="4" fill="#253746"/>
+  <!-- Sprint huddle table & 4 seats -->
+  <rect x="240" y="280" width="320" height="68" rx="28" fill="#325B71" stroke="#596772" stroke-width="2"/>
+  <circle cx="400" cy="314" r="10" fill="#162733" stroke="#FDC417" stroke-width="2"/>
+  <!-- 4 chairs -->
+  <rect x="285" y="250" width="66" height="22" rx="8" fill="#253746" stroke="#596772" stroke-width="1.5"/>
+  <rect x="449" y="250" width="66" height="22" rx="8" fill="#253746" stroke="#596772" stroke-width="1.5"/>
+  <rect x="285" y="356" width="66" height="22" rx="8" fill="#253746" stroke="#596772" stroke-width="1.5"/>
+  <rect x="449" y="356" width="66" height="22" rx="8" fill="#253746" stroke="#596772" stroke-width="1.5"/>
+  <rect x="40" y="426" width="248" height="36" rx="8" fill="#162733" stroke="#596772" stroke-width="1.2"/>
+  <circle cx="62" cy="444" r="5" fill="#FDC417"/>
+  <text x="78" y="449" fill="#E9EBED" font-family="monospace" font-size="13" font-weight="700">HUDDLE ROOM · 4 PAX · 4K TV</text>
+</svg>
+

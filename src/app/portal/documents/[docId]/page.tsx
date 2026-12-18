@@ -1,0 +1,144 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { ArrowLeft } from 'lucide-react';
+import { getJakartaNowParts } from '@/domain/format';
+import { requireTenant } from '@/server/auth/session';
+import { getRepositories } from '@/server/repositories';
+import { BrandLogo } from '@/components/layout/brand-logo';
+import { Badge } from '@/components/ui/badge';
+import { PrintButton } from '@/components/portal/print-button';
+
+export const metadata: Metadata = {
+  title: 'Official Document Preview',
+};
+
+export const dynamic = 'force-dynamic';
+
+const DOC_META: Record<string, { title: string; code: string }> = {
+  'domicile-letter': {
+    title: 'SURAT KETERANGAN DOMISILI GEDUNG / BUILDING DOMICILE LETTER',
+    code: 'DOMICILE CERTIFICATE',
+  },
+  'service-agreement': {
+    title: 'VIRTUAL OFFICE & WORKSPACE SERVICE AGREEMENT',
+    code: 'SERVICE AGREEMENT',
+  },
+  'pkp-compliance-pack': {
+    title: 'COMMERCIAL ZONING & PKP INSPECTION ATTESTATION',
+    code: 'PKP COMPLIANCE PACK',
+  },
+};
+
+export default async function PrintableDocumentPage({
+  params,
+}: {
+  params: Promise<{ docId: string }>;
+}) {
+  const [{ docId }, auth, repos] = await Promise.all([
+    params,
+    requireTenant('/portal/documents'),
+    getRepositories(),
+  ]);
+
+  const meta = DOC_META[docId];
+  if (!meta) notFound();
+
+  const company = auth.company;
+  const [location, plan] = await Promise.all([
+    company?.addressLocationId
+      ? repos.locations.findById(company.addressLocationId)
+      : Promise.resolve(null),
+    company?.planId ? repos.plans.findById(company.planId) : Promise.resolve(null),
+  ]);
+  const todayWib = getJakartaNowParts().dateWib;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <div className="no-print flex items-center justify-between">
+        <Link
+          href="/portal/documents"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-steel-600 hover:text-navy-900"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Documents
+        </Link>
+        <PrintButton label="Print / Save PDF" />
+      </div>
+
+      <article className="print-sheet rounded-[22px] border border-neutral-200 bg-neutral-0 p-8 sm:p-12">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-navy-900 pb-6">
+          <div>
+            <BrandLogo dark={false} />
+            <p className="mt-2 text-xs text-slate-500">
+              PT MeetingLab Ruang Jakarta (DEMO) · Commercial Workspace Operator
+            </p>
+          </div>
+          <div className="text-right">
+            <Badge variant="signal">{meta.code}</Badge>
+            <p className="mt-2 font-lab text-xs text-navy-900">
+              Ref: {company?.domicileNumber ?? 'ML-DOM-2026-DEMO'}
+            </p>
+            <p className="font-lab text-xs text-slate-500">Issued: {todayWib} (WIB)</p>
+          </div>
+        </div>
+
+        <h1 className="mt-8 text-center font-lab text-base font-extrabold tracking-wide text-navy-900">
+          {meta.title}
+        </h1>
+
+        <div className="mt-6 space-y-4 text-sm leading-relaxed text-navy-900">
+          <p>
+            To Whom It May Concern,
+          </p>
+          <p>
+            This letter confirms that <strong>{company?.name ?? auth.user.name}</strong>
+            {company?.npwp ? ` (NPWP: ${company.npwp})` : ''} is an active registered commercial
+            tenant under the <strong>{plan?.name ?? 'Virtual Office'}</strong> program operated by
+            PT MeetingLab Ruang Jakarta at the following Central Jakarta commercial building:
+          </p>
+
+          <div className="rounded-[14px] border border-neutral-200 bg-cloud-50 p-4 font-lab text-xs leading-relaxed">
+            <p className="font-bold text-navy-900">
+              {location?.name ?? 'MeetingLab Kebon Sirih'} —{' '}
+              {location?.buildingName ?? 'Gedung Meridian Axis'}
+            </p>
+            <p>
+              {location?.streetAddress ?? 'Jl. Kebon Sirih Barat No. 112, Floor 9'},{' '}
+              {location?.district ?? 'Kebon Sirih'}, {location?.city ?? 'Jakarta Pusat'}{' '}
+              {location?.postalCode ?? '10340'}
+            </p>
+            <p>Zone Classification: Commercial Office Sub-Zone (K-1 / DKI Jakarta)</p>
+          </div>
+
+          <p>
+            The tenant is authorized to use the above premises as its registered business
+            correspondence and administrative domicile, receive official government, banking, and
+            commercial mail through MeetingLab&apos;s verified concierge desk, and host executive
+            or regulatory verification meetings inside dedicated private boardrooms.
+          </p>
+
+          <p className="rounded-[10px] border border-dashed border-neutral-300 bg-neutral-50 p-3 text-xs text-slate-500">
+            <strong>DEMO DOCUMENT NOTICE:</strong> This printable certificate is generated by the
+            MeetingLab portfolio demo using fictional building details and is not valid for live
+            government or tax filings.
+          </p>
+        </div>
+
+        <div className="mt-12 grid grid-cols-2 gap-8 pt-6 text-xs">
+          <div>
+            <p className="font-lab uppercase text-slate-500">Authorized Signatory</p>
+            <p className="mt-10 font-bold text-navy-900">Raka Mahendra</p>
+            <p className="text-slate-500">Operations Director, MeetingLab Jakarta</p>
+          </div>
+          <div className="text-right">
+            <p className="font-lab uppercase text-slate-500">Tenant Representative</p>
+            <p className="mt-10 font-bold text-navy-900">{auth.user.name}</p>
+            <p className="text-slate-500">{company?.name ?? 'Registered Account Holder'}</p>
+          </div>
+        </div>
+      </article>
+    </div>
+  );
+}
+

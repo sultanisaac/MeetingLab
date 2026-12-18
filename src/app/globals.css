@@ -1,0 +1,168 @@
+@import "tailwindcss";
+
+@theme {
+  /* Brand Accent (Signal Gold — the ONLY accent color) */
+  --color-signal-500: #FDC417;
+  --color-signal-600: #E5AE0A;
+  --color-signal-100: #FFF4CC;
+
+  /* Ink & Deep Navy Scale */
+  --color-ink: #0D1318;
+  --color-navy-950: #162733;
+  --color-navy-900: #1A2732;
+  --color-navy-800: #1F3947;
+  --color-navy-700: #253746;
+
+  /* Steel, Slate & Hairline */
+  --color-steel-600: #325B71;
+  --color-slate-500: #385660;
+  --color-line-400: #596772;
+
+  /* Light Surfaces */
+  --color-mist-100: #E9EBED;
+  --color-cloud-50: #F6F7F9;
+
+  /* Exact Neutral Scale */
+  --color-neutral-0: #FFFFFF;
+  --color-neutral-50: #FAFAFA;
+  --color-neutral-200: #DEE2E6;
+  --color-neutral-300: #CED4DA;
+  --color-neutral-400: #ADB5BD;
+  --color-neutral-500: #6C757D;
+  --color-neutral-600: #495057;
+  --color-neutral-700: #343A40;
+
+  /* Semantic Status */
+  --color-danger: #CB1400;
+  --color-success: #1F9D6B;
+
+  /* Fonts */
+  --font-sans: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Radii */
+  --radius-control: 8px;
+  --radius-card: 20px;
+  --radius-card-lg: 24px;
+  --radius-pill: 9999px;
+
+  /* Soft Shadows (floating elements only: popovers, sticky summary, modals) */
+  --shadow-floating: 0 12px 32px -8px rgba(13, 19, 24, 0.16), 0 4px 12px -2px rgba(13, 19, 24, 0.08);
+  --shadow-modal: 0 24px 64px -16px rgba(13, 19, 24, 0.34), 0 8px 24px -8px rgba(13, 19, 24, 0.18);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--color-cloud-50);
+    color: var(--color-navy-900);
+    font-family: var(--font-sans);
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--color-cloud-50);
+    color: var(--color-navy-900);
+    overflow-x: hidden;
+  }
+
+  /* Accessible visible gold focus ring everywhere */
+  :focus-visible {
+    outline: 2px solid var(--color-signal-500);
+    outline-offset: 2px;
+  }
+}
+
+/* Fluid Typography using clamp() in rem (never vw-only) */
+.text-display {
+  font-size: clamp(2.15rem, 1.55rem + 2.4vw, 3.65rem);
+  line-height: 1.07;
+  letter-spacing: -0.025em;
+  font-weight: 800;
+}
+
+.text-h1 {
+  font-size: clamp(1.85rem, 1.4rem + 1.8vw, 2.85rem);
+  line-height: 1.12;
+  letter-spacing: -0.022em;
+  font-weight: 800;
+}
+
+.text-h2 {
+  font-size: clamp(1.5rem, 1.2rem + 1.1vw, 2.2rem);
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  font-weight: 700;
+}
+
+.text-h3 {
+  font-size: clamp(1.15rem, 1.05rem + 0.45vw, 1.45rem);
+  line-height: 1.28;
+  letter-spacing: -0.012em;
+  font-weight: 700;
+}
+
+.font-lab {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle technical blueprint grid background helper */
+.bg-blueprint-dark {
+  background-color: var(--color-navy-800);
+  background-image:
+    linear-gradient(to right, rgba(89, 103, 114, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(89, 103, 114, 0.22) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Skeleton shimmer animation (respects reduced motion) */
+@keyframes ml-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.animate-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--color-mist-100) 25%,
+    var(--color-neutral-50) 50%,
+    var(--color-mist-100) 75%
+  );
+  background-size: 200% 100%;
+  animation: ml-shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-shimmer {
+    animation: none;
+  }
+}
+
+/* Print CSS for Invoices, Receipts, Domicile Letters, and Service Agreements */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #0d1318 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+}
+

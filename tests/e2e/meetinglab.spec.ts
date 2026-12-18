@@ -1,0 +1,211 @@
+import { expect, test } from '@playwright/test';
+
+function getFutureWibDate(daysAhead: number): string {
+  const now = new Date();
+  const future = new Date(now.getTime() + daysAhead * 24 * 60 * 60 * 1000);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(future);
+  const y = parts.find((p) => p.type === 'year')?.value;
+  const m = parts.find((p) => p.type === 'month')?.value;
+  const d = parts.find((p) => p.type === 'day')?.value;
+  return `${y}-${m}-${d}`;
+}
+
+test.describe('MeetingLab Core End-to-End Flows', () => {
+  test('1. Pricing Yearly toggle + Register -> choose Business plan -> mock Xendit pay -> Portal', async ({
+    page,
+  }) => {
+    // Verify Pricing Monthly <-> Yearly toggle updates cycle and checkout amount
+    await page.goto('/pricing');
+    await page.getByTestId('billing-toggle-yearly').click();
+    await expect(page.getByText('Rp 6.500.000')).toBeVisible();
+    await expect(page.getByTestId('select-plan-business')).toHaveAttribute(
+      'href',
+      '/checkout/plan/business?cycle=yearly',
+    );
+
+    // Register a brand-new tenant choosing Business plan
+    const uniqueEmail = `founder.${Date.now()}@sinyalkarya.demo`;
+    await page.goto('/register');
+
+    await page.getByLabel('Full name').fill('Sinta Wulandari');
+    await page.getByLabel('Work email').fill(uniqueEmail);
+    await page.getByLabel('Phone / WhatsApp').fill('+62 812 9988 7766');
+    await page.getByLabel('Password (min 8 chars)').fill('SecurePass123!');
+    await page.getByTestId('register-next-step2').click();
+
+    await page.getByLabel('Company / PT / CV Name').fill('PT Sinyal Karya E2E');
+    await page.getByLabel('Company NPWP (optional)').fill('09.888.777.1-021.000');
+    await page.getByTestId('register-next-step3').click();
+
+    await page.getByTestId('register-plan-business').click();
+    await page.getByTestId('register-submit').click();
+
+    // Lands on Business plan checkout
+    await expect(page).toHaveURL(/\/checkout\/plan\/business\?cycle=monthly/);
+    await page.getByTestId('plan-checkout-pay-btn').click();
+
+    // Mock Xendit Test Simulator -> Simulate success
+    await expect(page).toHaveURL(/\/pay\/mock\//);
+    await expect(page.getByTestId('mock-pay-amount')).toHaveText('Rp 721.500');
+    await page.getByTestId('mock-pay-success').click();
+
+    // Lands in Tenant Portal with onboarding banner and active Business plan
+    await expect(page).toHaveURL(/\/portal\?onboarding=1/);
+    await expect(page.getByTestId('portal-onboarding-banner')).toBeVisible();
+    await expect(page.getByTestId('portal-plan-name')).toHaveText('Business');
+  });
+
+  test('2. Book a room -> 10m hold prevents double-booking in 2nd browser -> mock pay -> visible in Portal', async ({
+    browser,
+  }) => {
+    const tenantContext = await browser.newContext();
+    const otherUserContext = await browser.newContext();
+
+    try {
+      const pageA = await tenantContext.newPage();
+      const pageB = await otherUserContext.newPage();
+
+      // Log in as Demo Tenant
+      await pageA.goto('/login');
+      await pageA.getByTestId('demo-login-tenant').click();
+      await expect(pageA).toHaveURL(/\/portal/);
+
+      // Open /book for Kebon Sirih Focus Pod Alpha 28 days ahead (within 30-day window & guaranteed open)
+      const targetDate = getFutureWibDate(28);
+      await pageA.goto(`/book?room=room-kbs-01&date=${targetDate}`);
+
+      // Select 14:00 (auto-selects 14:00 & 14:30 = 1h), then click 15:30 to extend to 2h (14:00-16:00)
+      await pageA.getByTestId('slot-14:00').click();
+      await pageA.getByTestId('slot-15:30').click();
+      await expect(pageA.getByTestId('slot-14:00')).toHaveAttribute('data-slot-status', 'selected');
+      await expect(pageA.getByTestId('slot-15:30')).toHaveAttribute('data-slot-status', 'selected');
+      await pageA.getByTestId('booking-next-step2').click();
+
+      // Verify remaining monthly quota is surfaced, toggle quota off so Xendit mock checkout runs
+      await expect(pageA.getByText(/left this month/i)).toBeVisible();
+      await pageA.getByLabel('Meeting title').fill('E2E Boardroom Pitch Review');
+      await pageA.getByTestId('toggle-apply-quota').click();
+
+      // Lock slots (acquires SET NX 10-minute hold)
+      await pageA.getByTestId('booking-lock-step3').click();
+      await expect(pageA.getByTestId('hold-countdown-banner')).toBeVisible();
+
+      // Second independent browser checks same room & date -> MUST see 14:00 & 15:00 as HELD (disabled)
+      await pageB.goto(`/book?room=room-kbs-01&date=${targetDate}`);
+      await expect(pageB.getByTestId('slot-14:00')).toHaveAttribute('data-slot-status', 'held');
+      await expect(pageB.getByTestId('slot-14:00')).toBeDisabled();
+      await expect(pageB.getByTestId('slot-15:00')).toHaveAttribute('data-slot-status', 'held');
+
+      // User A completes payment via Mock Xendit Simulator
+      await pageA.getByTestId('booking-submit-pay').click();
+      await expect(pageA).toHaveURL(/\/pay\/mock\//);
+      await pageA.getByTestId('mock-pay-success').click();
+
+      // Booking confirmation page + .ics link -> verify in Portal Bookings
+      await expect(pageA).toHaveURL(/\/book\/success\//);
+      await expect(pageA.getByText('Your room is locked in')).toBeVisible();
+      await expect(pageA.getByRole('link', { name: /Add to calendar/i })).toBeVisible();
+
+      await pageA.goto('/portal/bookings');
+      await expect(pageA.getByText('E2E Boardroom Pitch Review')).toBeVisible();
+    } finally {
+      await tenantContext.close();
+      await otherUserContext.close();
+    }
+  });
+
+  test('3. Admin logs incoming mail & simulates billing cycle -> Tenant sees mail, notification & retrying invoice', async ({
+    browser,
+  }) => {
+    const adminContext = await browser.newContext();
+    const tenantContext = await browser.newContext();
+
+    try {
+      const adminPage = await adminContext.newPage();
+      const tenantPage = await tenantContext.newPage();
+
+      // Log in as Admin
+      await adminPage.goto('/login');
+      await adminPage.getByTestId('demo-login-admin').click();
+      await expect(adminPage).toHaveURL(/\/admin/);
+      await expect(adminPage.getByText('Live Room Timeline & Check-In')).toBeVisible();
+
+      // Log a unique incoming mail item for PT Nusantara Kreatif Digital
+      const uniqueSubject = `E2E DJP Verification ${Date.now()}`;
+      await adminPage.getByLabel('Sender').fill('KPP Pratama Jakarta Pusat');
+      await adminPage.getByLabel('Item description').fill(uniqueSubject);
+      await adminPage.getByTestId('admin-log-mail-submit').click();
+      await expect(adminPage.getByText(/Mail logged & tenant notified/i)).toBeVisible();
+
+      // Run "Simulate next billing cycle" in Demo Controls
+      await adminPage.goto('/admin/demo');
+      await adminPage.getByTestId('demo-sim-billing-cycle').click();
+      await expect(adminPage.getByText(/Billing cycle simulated/i).first()).toBeVisible();
+
+      // Now Tenant logs in and verifies instant mail item, scan workflow, and simulated retry invoice
+      await tenantPage.goto('/login');
+      await tenantPage.getByTestId('demo-login-tenant').click();
+      await expect(tenantPage).toHaveURL(/\/portal/);
+      await expect(tenantPage.getByTestId('portal-notif-count')).toBeVisible();
+
+      // Mail & Packages: item appears immediately & scan works
+      await tenantPage.goto('/portal/mail');
+      await expect(tenantPage.getByText(uniqueSubject).first()).toBeVisible();
+      await tenantPage.getByText(uniqueSubject).first().click();
+      await tenantPage.getByTestId('mail-action-scan').click();
+      await expect(tenantPage.getByText(/Digital PDF Scan Available/i)).toBeVisible();
+
+      // Billing: simulated failed->retrying renewal appears in Portal -> Billing
+      await tenantPage.goto('/portal/billing');
+      await expect(tenantPage.getByText(/Recurring payment retry/i)).toBeVisible();
+
+      // Cleanly reset demo data at end of test suite
+      await adminPage.goto('/admin/demo');
+      await adminPage.getByTestId('demo-reset-data').click();
+      await expect(adminPage.getByText(/Demo data reset/i).first()).toBeVisible();
+    } finally {
+      await adminContext.close();
+      await tenantContext.close();
+    }
+  });
+
+  test('4. Marketing, mobile 375px viewport, reduced motion & zero console/hydration errors', async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    page.on('pageerror', (err) => {
+      consoleErrors.push(err.message);
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
+    for (const route of ['/', '/virtual-office', '/rooms', '/pricing', '/locations', '/contact', '/book']) {
+      const response = await page.goto(route);
+      expect(response?.status()).toBeLessThan(400);
+      // Verify zero horizontal overflow on 375px mobile
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 2,
+      );
+      expect(hasOverflow, `Horizontal overflow detected on ${route} at 375px`).toBe(false);
+    }
+
+    // Verify Demo Inbox floating button opens cleanly
+    await page.getByTestId('demo-inbox-trigger').click();
+    await expect(page.getByText('MeetingLab Demo Inbox')).toBeVisible();
+
+    expect(consoleErrors, `Unexpected console/page errors: ${consoleErrors.join(' | ')}`).toEqual(
+      [],
+    );
+  });
+});
