@@ -107,7 +107,7 @@ export function HeroSearchBar({
         <div
           role="tablist"
           aria-label="Workspace service type"
-          className="flex items-center gap-1 border-b border-neutral-200 bg-cloud-50/80 px-3 pt-2.5 sm:px-5"
+          className="flex items-center gap-1 overflow-x-auto border-b border-neutral-200 bg-cloud-50/80 px-3 pt-2.5 sm:px-5"
         >
           {tabs.map((item) => {
             const Icon = item.icon;
@@ -120,7 +120,7 @@ export function HeroSearchBar({
                 aria-selected={active}
                 onClick={() => setTab(item.id)}
                 data-testid={`hero-tab-${item.id}`}
-                className={`relative inline-flex items-center gap-2 px-3.5 py-2.5 text-xs font-bold transition-colors sm:px-4 sm:text-sm cursor-pointer ${
+                className={`relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-2.5 text-xs font-bold transition-colors sm:gap-2 sm:px-4 sm:text-sm cursor-pointer ${
                   active ? 'text-navy-900' : 'text-slate-500 hover:text-navy-900'
                 }`}
               >

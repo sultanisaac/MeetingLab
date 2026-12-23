@@ -73,9 +73,12 @@ export async function POST(request: Request) {
     );
   }
 
+  const rawFolder = formData.get('folder');
+  const folder = rawFolder === 'mail' ? 'mail' : 'rooms';
+
   const safeStem = sanitizeStem(file.name);
   const rand = crypto.randomBytes(5).toString('hex');
-  const pathname = `meetinglab/rooms/${safeStem}-${rand}.${ext}`;
+  const pathname = `meetinglab/${folder}/${safeStem}-${rand}.${ext}`;
 
   try {
     const blob = await put(pathname, file, {

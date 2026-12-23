@@ -92,7 +92,74 @@ export function PortalTeamClient({
         </Button>
       </div>
 
-      <div className="overflow-hidden rounded-[22px] border border-neutral-200 bg-neutral-0">
+      {/* Mobile Team Member Cards */}
+      <div className="space-y-3 md:hidden">
+        {members.map((member) => {
+          const isSelf = member.id === currentUserId;
+          return (
+            <div
+              key={member.id}
+              className="rounded-[20px] border border-neutral-200 bg-neutral-0 p-4 space-y-3"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-navy-800 font-lab text-xs font-bold text-signal-500">
+                    {member.name
+                      .split(' ')
+                      .slice(0, 2)
+                      .map((s) => s[0])
+                      .join('')
+                      .toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-navy-900">
+                      {member.name}{' '}
+                      {isSelf ? (
+                        <span className="text-xs font-normal text-slate-500">(You)</span>
+                      ) : null}
+                    </p>
+                    <p className="truncate font-lab text-xs text-slate-500">{member.email}</p>
+                  </div>
+                </div>
+                <Badge
+                  variant={member.role === 'tenant_owner' ? 'signal' : 'neutral'}
+                  className="shrink-0"
+                >
+                  {member.role === 'tenant_owner' ? (
+                    <Shield className="h-3 w-3" />
+                  ) : (
+                    <Users className="h-3 w-3" />
+                  )}
+                  {member.role === 'tenant_owner' ? 'Owner' : 'Member'}
+                </Badge>
+              </div>
+
+              <div className="flex items-center justify-between rounded-[12px] bg-cloud-50 px-3.5 py-2.5 text-xs">
+                <div>
+                  <p className="font-semibold text-navy-900">Can book rooms</p>
+                  <p className="font-lab text-[11px] text-slate-500">
+                    Billing: {member.permissions.canManageBilling ? 'Full access' : 'Read only'}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] text-slate-500">
+                    {member.permissions.canBookRooms ? 'Allowed' : 'View only'}
+                  </span>
+                  <Switch
+                    checked={member.permissions.canBookRooms}
+                    disabled={member.role === 'tenant_owner'}
+                    onCheckedChange={(val) => void handleToggleBooking(member.id, val)}
+                    aria-label={`Allow ${member.name} to book meeting rooms`}
+                  />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop Team Table */}
+      <div className="hidden overflow-hidden rounded-[22px] border border-neutral-200 bg-neutral-0 md:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[600px] text-left text-sm">
             <thead>

@@ -174,92 +174,138 @@ export function PricingSection({
       </div>
 
       {/* Full Feature Comparison Matrix */}
-      {showComparison ? (
-        <div className="mt-14 overflow-hidden rounded-[22px] border border-neutral-200 bg-neutral-0">
-          <div className="border-b border-neutral-200 bg-cloud-50 px-6 py-4">
-            <h3 className="text-lg font-bold text-navy-900">Full plan comparison matrix</h3>
-            <p className="text-xs text-slate-500">
-              Every plan includes instant Xendit billing, WIB room booking, and a Tenant Portal login.
-            </p>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wider text-slate-500">
-                  <th className="px-6 py-3.5 font-lab">Capability</th>
-                  <th className="px-6 py-3.5 font-bold text-navy-900">Starter Address</th>
-                  <th className="px-6 py-3.5 font-bold text-navy-900 bg-signal-100/50">
-                    Business
-                  </th>
-                  <th className="px-6 py-3.5 font-bold text-navy-900">Enterprise Lab</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200">
-                {[
-                  {
-                    label: 'Central Jakarta Business Address',
-                    vals: ['Menteng / Kebon Sirih / Thamrin', 'Menteng / Kebon Sirih / Thamrin', 'All 3 hubs access'],
-                  },
-                  {
-                    label: 'Included Monthly Meeting Hours',
-                    vals: ['2 h / mo', '8 h / mo', '20 h / mo'],
-                  },
-                  {
-                    label: 'Member Room Discount (20% off)',
-                    vals: [true, true, true],
-                  },
-                  {
-                    label: 'Digital Mail Scans',
-                    vals: ['2 scans / mo', 'Unlimited', 'Unlimited'],
-                  },
-                  {
-                    label: 'Package Handling & GoSend Forwarding',
-                    vals: [false, true, true],
-                  },
-                  {
-                    label: 'Domicile Letter (Building Confirmation)',
-                    vals: [false, true, true],
-                  },
-                  {
-                    label: 'Dedicated 021 Phone & Call Answering',
-                    vals: [false, false, true],
-                  },
-                  {
-                    label: 'PKP-Ready Compliance Documents',
-                    vals: [false, false, true],
-                  },
-                  {
-                    label: 'Portal Team Seats',
-                    vals: ['1 seat', '3 seats', '5 seats'],
-                  },
-                ].map((row) => (
-                  <tr key={row.label} className="hover:bg-cloud-50/70">
-                    <td className="px-6 py-3.5 font-medium text-navy-900">{row.label}</td>
+      {showComparison ? (() => {
+        const rows: Array<{ label: string; vals: [string | boolean, string | boolean, string | boolean] }> = [
+          {
+            label: 'Central Jakarta Business Address',
+            vals: ['Menteng / Kebon Sirih / Thamrin', 'Menteng / Kebon Sirih / Thamrin', 'All 3 hubs access'],
+          },
+          {
+            label: 'Included Monthly Meeting Hours',
+            vals: ['2 h / mo', '8 h / mo', '20 h / mo'],
+          },
+          {
+            label: 'Member Room Discount (20% off)',
+            vals: [true, true, true],
+          },
+          {
+            label: 'Digital Mail Scans',
+            vals: ['2 scans / mo', 'Unlimited', 'Unlimited'],
+          },
+          {
+            label: 'Package Handling & GoSend Forwarding',
+            vals: [false, true, true],
+          },
+          {
+            label: 'Domicile Letter (Building Confirmation)',
+            vals: [false, true, true],
+          },
+          {
+            label: 'Dedicated 021 Phone & Call Answering',
+            vals: [false, false, true],
+          },
+          {
+            label: 'PKP-Ready Compliance Documents',
+            vals: [false, false, true],
+          },
+          {
+            label: 'Portal Team Seats',
+            vals: ['1 seat', '3 seats', '5 seats'],
+          },
+        ];
+
+        const tierLabels = ['Starter', 'Business', 'Enterprise'];
+
+        return (
+          <div className="mt-14 overflow-hidden rounded-[22px] border border-neutral-200 bg-neutral-0">
+            <div className="border-b border-neutral-200 bg-cloud-50 px-5 py-4 sm:px-6">
+              <h3 className="text-lg font-bold text-navy-900">Full plan comparison matrix</h3>
+              <p className="text-xs text-slate-500">
+                Every plan includes instant Xendit billing, WIB room booking, and a Tenant Portal login.
+              </p>
+            </div>
+
+            {/* Mobile Per-Capability Comparison Cards */}
+            <div className="divide-y divide-neutral-200 md:hidden">
+              {rows.map((row) => (
+                <div key={row.label} className="p-4">
+                  <p className="text-xs font-bold text-navy-900">{row.label}</p>
+                  <div className="mt-2.5 grid grid-cols-3 gap-2">
                     {row.vals.map((val, idx) => (
-                      <td
-                        key={`${row.label}-${idx}`}
-                        className={`px-6 py-3.5 ${idx === 1 ? 'bg-signal-100/25' : ''}`}
+                      <div
+                        key={`${row.label}-m-${idx}`}
+                        className={`rounded-[10px] border p-2 text-center ${
+                          idx === 1
+                            ? 'border-signal-500/60 bg-signal-100/40'
+                            : 'border-neutral-200 bg-cloud-50'
+                        }`}
                       >
-                        {typeof val === 'boolean' ? (
-                          val ? (
-                            <Check className="h-4 w-4 text-success" aria-label="Included" />
+                        <p className="font-lab text-[10px] font-bold uppercase text-slate-500">
+                          {tierLabels[idx]}
+                        </p>
+                        <div className="mt-1 flex min-h-[20px] items-center justify-center">
+                          {typeof val === 'boolean' ? (
+                            val ? (
+                              <Check className="h-4 w-4 text-success" aria-label="Included" />
+                            ) : (
+                              <Minus className="h-4 w-4 text-neutral-400" aria-label="Not included" />
+                            )
                           ) : (
-                            <Minus className="h-4 w-4 text-neutral-400" aria-label="Not included" />
-                          )
-                        ) : (
-                          <span className="font-lab text-xs font-semibold text-navy-900">
-                            {val}
-                          </span>
-                        )}
-                      </td>
+                            <span className="font-lab text-[10px] font-semibold leading-tight text-navy-900">
+                              {val}
+                            </span>
+                          )}
+                        </div>
+                      </div>
                     ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Full Comparison Table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-neutral-200 bg-neutral-50 text-xs uppercase tracking-wider text-slate-500">
+                    <th className="px-6 py-3.5 font-lab">Capability</th>
+                    <th className="px-6 py-3.5 font-bold text-navy-900">Starter Address</th>
+                    <th className="px-6 py-3.5 font-bold text-navy-900 bg-signal-100/50">
+                      Business
+                    </th>
+                    <th className="px-6 py-3.5 font-bold text-navy-900">Enterprise Lab</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-neutral-200">
+                  {rows.map((row) => (
+                    <tr key={row.label} className="hover:bg-cloud-50/70">
+                      <td className="px-6 py-3.5 font-medium text-navy-900">{row.label}</td>
+                      {row.vals.map((val, idx) => (
+                        <td
+                          key={`${row.label}-${idx}`}
+                          className={`px-6 py-3.5 ${idx === 1 ? 'bg-signal-100/25' : ''}`}
+                        >
+                          {typeof val === 'boolean' ? (
+                            val ? (
+                              <Check className="h-4 w-4 text-success" aria-label="Included" />
+                            ) : (
+                              <Minus className="h-4 w-4 text-neutral-400" aria-label="Not included" />
+                            )
+                          ) : (
+                            <span className="font-lab text-xs font-semibold text-navy-900">
+                              {val}
+                            </span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
-      ) : null}
+        );
+      })() : null}
     </div>
   );
 }

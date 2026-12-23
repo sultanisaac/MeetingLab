@@ -15,17 +15,20 @@ export function LiveAvailabilityWidget({
   rooms,
   locations,
   todayWib,
+  initialDateWib,
   initialRoomId,
   initialSlots,
 }: {
   rooms: Room[];
   locations: Location[];
   todayWib: string;
+  initialDateWib?: string;
   initialRoomId: string;
   initialSlots: DailySlotCell[];
 }) {
+  const defaultDate = initialDateWib ?? todayWib;
   const [selectedRoomId, setSelectedRoomId] = React.useState(initialRoomId);
-  const [selectedDate, setSelectedDate] = React.useState(todayWib);
+  const [selectedDate, setSelectedDate] = React.useState(defaultDate);
   const [slots, setSlots] = React.useState<DailySlotCell[]>(initialSlots);
   const [loading, setLoading] = React.useState(false);
 
@@ -45,7 +48,7 @@ export function LiveAvailabilityWidget({
     async (nextRoomId: string, nextDate: string) => {
       setSelectedRoomId(nextRoomId);
       setSelectedDate(nextDate);
-      if (nextRoomId === initialRoomId && nextDate === todayWib) {
+      if (nextRoomId === initialRoomId && nextDate === defaultDate) {
         setSlots(initialSlots);
         setLoading(false);
         return;
@@ -63,7 +66,7 @@ export function LiveAvailabilityWidget({
         setLoading(false);
       }
     },
-    [initialRoomId, initialSlots, todayWib],
+    [defaultDate, initialRoomId, initialSlots],
   );
 
   const availableCount = slots.filter((s) => s.status === 'available').length;

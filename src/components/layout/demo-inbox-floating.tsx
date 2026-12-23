@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
-import { Inbox, X, RefreshCw, ArrowUpRight, Mail } from 'lucide-react';
+import { Inbox, X, RefreshCw, ArrowUpRight, ArrowLeft, Mail } from 'lucide-react';
 import { formatIsoToWib } from '@/domain/format';
 import type { DemoEmail } from '@/domain/schemas';
 import { Badge } from '@/components/ui/badge';
@@ -13,6 +13,7 @@ export function DemoInboxFloating({ enabled }: { enabled: boolean }) {
   const [open, setOpen] = React.useState(false);
   const [emails, setEmails] = React.useState<DemoEmail[]>([]);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
+  const [mobileReading, setMobileReading] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
 
   const loadEmails = React.useCallback(async () => {
@@ -31,6 +32,7 @@ export function DemoInboxFloating({ enabled }: { enabled: boolean }) {
 
   const handleOpen = () => {
     setOpen(true);
+    setMobileReading(false);
     void loadEmails();
   };
 
@@ -107,8 +109,12 @@ export function DemoInboxFloating({ enabled }: { enabled: boolean }) {
               </div>
 
               <div className="grid flex-1 overflow-hidden sm:grid-cols-12">
-                {/* Email List */}
-                <div className="overflow-y-auto border-b border-neutral-200 bg-neutral-0 sm:col-span-5 sm:border-b-0 sm:border-r">
+                {/* Email List (full screen on mobile until user taps an email) */}
+                <div
+                  className={`overflow-y-auto border-neutral-200 bg-neutral-0 sm:col-span-5 sm:block sm:border-r ${
+                    mobileReading ? 'hidden' : 'block'
+                  }`}
+                >
                   {emails.length === 0 ? (
                     <div className="p-6 text-center text-xs text-slate-500">
                       No captured emails yet. Trigger a booking, mail log, or password reset.
@@ -121,7 +127,10 @@ export function DemoInboxFloating({ enabled }: { enabled: boolean }) {
                           <button
                             key={email.id}
                             type="button"
-                            onClick={() => setSelectedId(email.id)}
+                            onClick={() => {
+                              setSelectedId(email.id);
+                              setMobileReading(true);
+                            }}
                             className={`w-full p-3.5 text-left transition-colors cursor-pointer ${
                               active ? 'bg-signal-100/70' : 'hover:bg-cloud-50'
                             }`}
@@ -147,8 +156,20 @@ export function DemoInboxFloating({ enabled }: { enabled: boolean }) {
                   )}
                 </div>
 
-                {/* Email Preview Pane */}
-                <div className="overflow-y-auto p-5 sm:col-span-7">
+                {/* Email Preview Pane (full screen with Back button on mobile) */}
+                <div
+                  className={`overflow-y-auto p-4 sm:col-span-7 sm:block sm:p-5 ${
+                    mobileReading ? 'block' : 'hidden'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setMobileReading(false)}
+                    className="mb-3 inline-flex items-center gap-1.5 rounded-[8px] border border-neutral-200 bg-neutral-0 px-3 py-1.5 text-xs font-bold text-navy-900 sm:hidden cursor-pointer"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5 text-steel-600" />
+                    Back to inbox
+                  </button>
                   {selected ? (
                     <div className="rounded-[18px] border border-neutral-200 bg-neutral-0 p-5">
                       <div className="flex items-center gap-2">

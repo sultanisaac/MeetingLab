@@ -12,7 +12,6 @@ import {
   updateRoomMaintenanceBlocksAction,
 } from '@/server/actions/admin';
 import { RoomImage } from '@/components/rooms/room-image';
-import { RoomEditorModal } from '@/components/admin/room-editor-modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, Input, SelectNative } from '@/components/ui/input';
@@ -50,13 +49,11 @@ export function RoomsManagerClient({
   rooms,
   locations,
   todayWib,
-  initialEditRoomId,
   useVercelBlob = false,
 }: {
   rooms: Room[];
   locations: Location[];
   todayWib: string;
-  initialEditRoomId?: string;
   useVercelBlob?: boolean;
 }) {
   const router = useRouter();
@@ -68,15 +65,6 @@ export function RoomsManagerClient({
   const [activeDrafts, setActiveDrafts] = React.useState<Record<string, boolean>>({});
   const [hubFilter, setHubFilter] = React.useState<string>('all');
   const [savingRoomId, setSavingRoomId] = React.useState<string | null>(null);
-
-  // Full Room Editor Modal state
-  const initialModalRoom = React.useMemo(
-    () => (initialEditRoomId ? (rooms.find((r) => r.id === initialEditRoomId) ?? null) : null),
-    [initialEditRoomId, rooms],
-  );
-  const [modalOpen, setModalOpen] = React.useState<boolean>(() => Boolean(initialModalRoom));
-  const [editingRoom, setEditingRoom] = React.useState<Room | null>(() => initialModalRoom);
-  const [modalSessionKey, setModalSessionKey] = React.useState<number>(0);
 
   // Maintenance slot blocker
   const [blockRoomId, setBlockRoomId] = React.useState(rooms[0]?.id ?? '');
@@ -94,12 +82,6 @@ export function RoomsManagerClient({
     rooms.length > 0
       ? rooms.reduce((sum, r) => sum + (r.rating ?? 4.8), 0) / rooms.length
       : 4.8;
-
-  const openEditModal = (target: Room | null) => {
-    setEditingRoom(target);
-    setModalSessionKey((k) => k + 1);
-    setModalOpen(true);
-  };
 
   const handleSaveRoom = async (room: Room) => {
     const nextRate = rateDrafts[room.id] ?? room.hourlyRateIdr;
@@ -182,15 +164,11 @@ export function RoomsManagerClient({
               <ExternalLink className="h-3.5 w-3.5" />
             </Link>
           </Button>
-          <Button
-            type="button"
-            variant="primary"
-            size="sm"
-            onClick={() => openEditModal(null)}
-            data-testid="admin-add-room-btn"
-          >
-            <Plus className="h-4 w-4" />
-            Add new room
+          <Button variant="primary" size="sm" asChild>
+            <Link href="/admin/rooms/new" data-testid="admin-add-room-btn">
+              <Plus className="h-4 w-4" />
+              Add new room
+            </Link>
           </Button>
         </div>
       </div>
@@ -243,8 +221,116 @@ export function RoomsManagerClient({
         </div>
       </div>
 
-      {/* Room Inventory & Quick Pricing Table */}
-      <div className="overflow-hidden rounded-[22px] border border-neutral-200 bg-neutral-0">
+      {/* Mobile Room Cards (zero horizontal cutoff on phones) */}
+      <div className="space-y-3 md:hidden">
+        {visibleRooms.map((room) => {
+          const draftRate = rateDrafts[room.id] ?? room.hourlyRateIdr;
+          const draftActive = activeDrafts[room.id] ?? room.active;
+          const hasQuickChange =
+            draftRate !== room.hourlyRateIdr || draftActive !== room.active;
+          return (
+            <div
+              key={room.id}
+              className="rounded-[20px] border border-neutral-200 bg-neutral-0 p-4 space-y-3.5"
+            >
+              <div className="flex items-start gap-3">
+                <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-[10px] border border-neutral-200 bg-navy-800">
+                  <RoomImage room={room} alt={room.name} sizes="80px" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <p className="font-bold text-navy-900">{room.name}</p>
+                    {room.featuredBadge ? (
+                      <Badge variant="signal" className="py-0 text-[10px]">
+                        {room.featuredBadge}
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <p className="mt-0.5 font-lab text-[11px] text-slate-500">
+                    {room.code} · {room.capacity} pax · {locMap.get(room.locationId)?.shortName}
+                  </p>
+                  <p className="mt-0.5 inline-flex items-center gap-1 font-lab text-[11px] text-slate-500">
+                    <Star className="h-3 w-3 fill-signal-500 text-signal-600" />
+                    <strong className="text-navy-900">{(room.rating ?? 4.8).toFixed(1)}</strong>
+                    <span>({room.reviewCount ?? 24})</span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 rounded-[12px] bg-cloud-50 p-3">
+                <div>
+                  <label className="block font-lab text-[10px] font-bold uppercase text-slate-500">
+                    Standard (IDR/h)
+                  </label>
+                  <Input
+                    type="number"
+                    step={5000}
+                    min={50000}
+                    value={draftRate}
+                    onChange={(e) =>
+                      setRateDrafts((prev) => ({
+                        ...prev,
+                        [room.id]: Number(e.target.value) || 0,
+                      }))
+                    }
+                    className="mt-1 h-9 w-full font-lab text-xs"
+                  />
+                  <p className="mt-1 font-lab text-[10px] font-semibold text-steel-600">
+                    Member: {formatIDR(getMemberHourlyRateIdr(draftRate))}/h
+                  </p>
+                </div>
+                <div className="flex flex-col items-end justify-between">
+                  <span className="font-lab text-[10px] font-bold uppercase text-slate-500">
+                    Bookable live
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-navy-900">
+                      {draftActive ? 'Active' : 'Hidden'}
+                    </span>
+                    <Switch
+                      checked={draftActive}
+                      onCheckedChange={(val) =>
+                        setActiveDrafts((prev) => ({ ...prev, [room.id]: val }))
+                      }
+                      aria-label={`Toggle active status for ${room.name}`}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {hasQuickChange ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    className="flex-1"
+                    disabled={savingRoomId === room.id}
+                    onClick={() => void handleSaveRoom(room)}
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    {savingRoomId === room.id ? 'Saving…' : 'Save rate'}
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="outline" className="flex-1" asChild>
+                  <Link href={`/admin/rooms/${room.id}/edit`}>
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit room
+                  </Link>
+                </Button>
+                <Button size="sm" variant="ghost" asChild title={`Open ${room.name} on public site`}>
+                  <Link href={`/rooms/${room.slug}`} target="_blank">
+                    <ExternalLink className="h-4 w-4" />
+                  </Link>
+                </Button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop Room Inventory & Quick Pricing Table */}
+      <div className="hidden overflow-hidden rounded-[22px] border border-neutral-200 bg-neutral-0 md:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px] text-left text-sm">
             <thead>
@@ -341,15 +427,14 @@ export function RoomsManagerClient({
                             {savingRoomId === room.id ? 'Saving…' : 'Save'}
                           </Button>
                         ) : null}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => openEditModal(room)}
-                          data-testid={`admin-edit-room-${room.id}`}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                          Edit
+                        <Button size="sm" variant="outline" asChild>
+                          <Link
+                            href={`/admin/rooms/${room.id}/edit`}
+                            data-testid={`admin-edit-room-${room.id}`}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            Edit
+                          </Link>
                         </Button>
                         <Button
                           type="button"
@@ -441,20 +526,6 @@ export function RoomsManagerClient({
           </Button>
         </div>
       </div>
-
-      {/* Room Create / Edit Modal */}
-      {modalOpen ? (
-        <RoomEditorModal
-          key={`${editingRoom?.id ?? 'new'}-${modalSessionKey}`}
-          open={modalOpen}
-          onOpenChange={setModalOpen}
-          room={editingRoom}
-          locations={locations}
-          totalRooms={rooms.length}
-          useVercelBlob={useVercelBlob}
-          onSaved={() => router.refresh()}
-        />
-      ) : null}
     </div>
   );
 }

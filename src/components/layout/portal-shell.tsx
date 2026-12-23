@@ -263,28 +263,29 @@ export function PortalShell({
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
         <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-neutral-200 bg-neutral-0 px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open portal navigation"
-              className="rounded-[8px] border border-neutral-200 p-2 text-navy-900 lg:hidden cursor-pointer"
+              className="shrink-0 rounded-[8px] border border-neutral-200 p-2 text-navy-900 lg:hidden cursor-pointer"
             >
               <Menu className="h-5 w-5" />
             </button>
-            <div className="hidden sm:block">
-              <p className="text-sm font-bold text-navy-900">{companyName}</p>
-              <p className="font-lab text-[11px] text-slate-500">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold text-navy-900">{companyName}</p>
+              <p className="truncate font-lab text-[11px] text-slate-500">
                 {locationName} · {planName}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2">
             <Button asChild size="sm" variant="primary">
               <Link href="/book">
                 <Plus className="h-4 w-4" />
-                Book room
+                <span className="hidden sm:inline">Book room</span>
+                <span className="sm:hidden">Book</span>
               </Link>
             </Button>
 
@@ -309,7 +310,7 @@ export function PortalShell({
               </button>
 
               {bellOpen ? (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-[18px] border border-neutral-200 bg-neutral-0 p-3 shadow-[var(--shadow-floating)] z-50">
+                <div className="fixed left-4 right-4 top-[72px] z-50 rounded-[18px] border border-neutral-200 bg-neutral-0 p-3 shadow-[var(--shadow-floating)] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-96">
                   <div className="flex items-center justify-between border-b border-neutral-200 pb-2.5 px-1">
                     <span className="text-xs font-bold uppercase tracking-wider text-navy-900">
                       Notifications
@@ -359,7 +360,7 @@ export function PortalShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-12">{children}</main>
       </div>
     </div>
   );

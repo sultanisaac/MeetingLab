@@ -62,6 +62,7 @@ export interface AdminActionResult {
 function revalidateAllAdminAndPortal(extraSlug?: string) {
   revalidatePath('/');
   revalidatePath('/admin');
+  revalidatePath('/admin/mail');
   revalidatePath('/admin/tenants');
   revalidatePath('/admin/rooms');
   revalidatePath('/admin/leads');
@@ -122,6 +123,7 @@ export async function logIncomingMailAction(rawInput: unknown): Promise<AdminAct
     receivedAt: nowIso,
     status: 'arrived',
     envelopeVariant: parsed.data.envelopeVariant,
+    photoUrl: parsed.data.photoUrl?.trim() || undefined,
     notes: parsed.data.notes?.trim() || undefined,
     loggedByAdminId: auth.user.id,
     updatedAt: nowIso,
@@ -171,6 +173,62 @@ export async function logIncomingMailAction(rawInput: unknown): Promise<AdminAct
   return {
     ok: true,
     message: `Logged "${mailItem.subject}" for ${company.name} — portal notification delivered instantly.`,
+  };
+}
+
+export async function adminUpdateMailStatusAction(params: {
+  mailId: string;
+  status: 'scanned' | 'forwarded' | 'pickup_ready' | 'collected' | 'archived';
+  note?: string;
+}): Promise<AdminActionResult> {
+  await requireAdmin();
+  const repos = await getRepositories();
+  const item = await repos.mail.findById(params.mailId);
+  if (!item) return { ok: false, error: 'Mail item not found.' };
+
+  const nowIso = new Date().toISOString();
+  const updated: MailItem = {
+    ...item,
+    status: params.status,
+    scanSummary:
+      params.status === 'scanned'
+        ? item.scanSummary ??
+          `300 DPI PDF scan uploaded by lobby concierge (${new Date().toLocaleDateString('en-GB')}). Original sealed in Mail Vault.`
+        : item.scanSummary,
+    notes: params.note?.trim() ? params.note.trim() : item.notes,
+    updatedAt: nowIso,
+  };
+
+  await repos.mail.save(updated);
+
+  const members = await repos.users.listByCompany(item.companyId);
+  const statusLabels: Record<typeof params.status, string> = {
+    scanned: '300 DPI PDF scan is ready to view',
+    forwarded: 'Dispatched via GoSend / courier',
+    pickup_ready: 'Ready for front-desk pickup',
+    collected: 'Marked collected at lobby desk',
+    archived: 'Archived in digital mailroom',
+  };
+
+  await Promise.all(
+    members.map((member) =>
+      repos.notifications.add({
+        id: `notif-${crypto.randomUUID().slice(0, 8)}`,
+        userId: member.id,
+        type: 'mail',
+        title: `Mail update: ${item.sender}`,
+        body: `${item.subject} — ${statusLabels[params.status]}.`,
+        href: `/portal/mail?item=${item.id}`,
+        read: false,
+        createdAt: nowIso,
+      }),
+    ),
+  );
+
+  revalidateAllAdminAndPortal();
+  return {
+    ok: true,
+    message: `Updated "${item.subject}" to ${params.status.replace('_', ' ')} and notified tenant.`,
   };
 }
 

@@ -35,7 +35,64 @@ export default async function AdminTenantsPage() {
         <h1 className="mt-1 text-h2 text-navy-900">Registered Virtual Office Tenants</h1>
       </div>
 
-      <div className="overflow-hidden rounded-[22px] border border-neutral-200 bg-neutral-0">
+      {/* Mobile Tenant Directory Cards */}
+      <div className="space-y-3 md:hidden">
+        {companies.map((c) => {
+          const plan = c.planId ? planMap.get(c.planId) : null;
+          const loc = locMap.get(c.addressLocationId);
+          const sub = subMap.get(c.id);
+          return (
+            <div
+              key={c.id}
+              className="rounded-[20px] border border-neutral-200 bg-neutral-0 p-4 space-y-3"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-bold text-navy-900">{c.name}</p>
+                  <p className="mt-0.5 font-lab text-[11px] text-slate-500">
+                    {c.domicileNumber} · {c.industry}
+                  </p>
+                </div>
+                <Badge
+                  variant={
+                    c.status === 'active'
+                      ? 'success'
+                      : c.status === 'past_due'
+                        ? 'danger'
+                        : 'neutral'
+                  }
+                  className="shrink-0 capitalize"
+                >
+                  {c.status.replace('_', ' ')}
+                </Badge>
+              </div>
+              <div className="grid grid-cols-3 gap-2 rounded-[12px] bg-cloud-50 px-3 py-2 text-xs">
+                <div>
+                  <p className="font-lab text-[10px] uppercase text-slate-500">Hub</p>
+                  <p className="font-semibold text-navy-900">{loc?.shortName ?? '—'}</p>
+                </div>
+                <div>
+                  <p className="font-lab text-[10px] uppercase text-slate-500">Plan</p>
+                  <p className="font-semibold text-navy-900">{plan?.name ?? 'Guest'}</p>
+                </div>
+                <div>
+                  <p className="font-lab text-[10px] uppercase text-slate-500">Cycle</p>
+                  <p className="font-lab capitalize text-navy-900">{sub?.cycle ?? '—'}</p>
+                </div>
+              </div>
+              <Button asChild size="sm" variant="outline" className="w-full">
+                <Link href={`/admin/tenants/${c.id}`}>
+                  Inspect tenant details
+                  <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop Tenant Table */}
+      <div className="hidden overflow-hidden rounded-[22px] border border-neutral-200 bg-neutral-0 md:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead>

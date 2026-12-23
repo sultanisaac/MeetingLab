@@ -10,8 +10,9 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { computeDailyAvailability, findNextAvailableHourLabel } from '@/domain/availability';
-import { formatIDR, getJakartaNowParts } from '@/domain/format';
+import { addDaysToDateWib, formatIDR, getJakartaNowParts } from '@/domain/format';
 import { getDictionary } from '@/i18n';
+import { getServerLocale } from '@/i18n/server';
 import { getRepositories } from '@/server/repositories';
 import { getAppConfig } from '@/server/config';
 import { Button } from '@/components/ui/button';
@@ -41,16 +42,22 @@ import { PortalPreviewMock } from '@/components/marketing/portal-preview-mock';
 export const dynamic = 'force-dynamic';
 
 export default async function HomePage() {
-  const copy = getDictionary('en').marketing;
+  const locale = await getServerLocale();
+  const copy = getDictionary(locale).marketing;
   const config = getAppConfig();
   const repos = await getRepositories();
-  const todayWib = getJakartaNowParts().dateWib;
+  const nowParts = getJakartaNowParts();
+  const todayWib = nowParts.dateWib;
+  // After 18:30 WIB, default the Home availability preview to Tomorrow so clients always see open slots
+  const previewDateWib =
+    nowParts.minuteOfDay >= 18 * 60 + 30 ? addDaysToDateWib(todayWib, 1) : todayWib;
 
-  const [locations, rooms, plans, todayBookings] = await Promise.all([
+  const [locations, rooms, plans, todayBookings, tomorrowBookings] = await Promise.all([
     repos.locations.listAll(),
     repos.rooms.listAll(),
     repos.plans.listAll(),
     repos.bookings.listByDate(todayWib),
+    previewDateWib !== todayWib ? repos.bookings.listByDate(previewDateWib) : Promise.resolve(null),
   ]);
 
   const activeStatuses = new Set(['confirmed', 'checked_in', 'completed']);
@@ -89,13 +96,18 @@ export default async function HomePage() {
     };
   });
 
-  // Initial availability for the Live Availability Preview Widget
-  const initialRoomBookings = todayBookings
+  // Initial availability for the Live Availability Preview Widget (auto-shifts to Tomorrow in evening WIB)
+  const previewBookingsSource = tomorrowBookings ?? todayBookings;
+  const previewSignalsMap =
+    previewDateWib === todayWib
+      ? signalsByRoom
+      : await repos.getDaySignalsForRooms([defaultPreviewRoom.id], previewDateWib);
+  const initialRoomBookings = previewBookingsSource
     .filter((b) => b.roomId === defaultPreviewRoom.id && activeStatuses.has(b.status))
     .map((b) => ({ startMinute: b.startMinute, endMinute: b.endMinute }));
-  const initialSignals = signalsByRoom[defaultPreviewRoom.id] ?? { holds: [], blockedSlots: [] };
+  const initialSignals = previewSignalsMap[defaultPreviewRoom.id] ?? { holds: [], blockedSlots: [] };
   const initialSlots = computeDailyAvailability({
-    dateWib: todayWib,
+    dateWib: previewDateWib,
     bookedRanges: initialRoomBookings,
     activeHolds: initialSignals.holds.map((h) => ({ slotKey: h.slotKey, userId: h.userId })),
     blockedSlots: initialSignals.blockedSlots,
@@ -335,6 +347,7 @@ export default async function HomePage() {
             rooms={rooms}
             locations={locations}
             todayWib={todayWib}
+            initialDateWib={previewDateWib}
             initialRoomId={defaultPreviewRoom.id}
             initialSlots={initialSlots}
           />
