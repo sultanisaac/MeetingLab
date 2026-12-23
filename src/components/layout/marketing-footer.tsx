@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { MapPin, Clock, ArrowUpRight } from 'lucide-react';
 import { BrandLogo } from './brand-logo';
-import { commonCopy } from '@/i18n/en/common';
+import { getDictionary, type SupportedLocale } from '@/i18n';
 
-export function MarketingFooter() {
+export function MarketingFooter({ locale = 'en' }: { locale?: SupportedLocale }) {
+  const copy = getDictionary(locale).common;
   return (
     <footer className="no-print border-t border-line-400/40 bg-navy-950 text-neutral-200">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6">
@@ -11,7 +12,7 @@ export function MarketingFooter() {
           <div className="space-y-4">
             <BrandLogo dark />
             <p className="text-sm leading-relaxed text-neutral-300">
-              {commonCopy.footer.tagline}
+              {copy.footer.tagline}
             </p>
             <div className="inline-flex items-center gap-2 rounded-full border border-line-400/60 bg-navy-900 px-3 py-1 font-lab text-[11px] text-signal-500">
               <Clock className="h-3.5 w-3.5" />
@@ -117,7 +118,7 @@ export function MarketingFooter() {
         </div>
 
         <div className="mt-12 flex flex-col items-start justify-between gap-3 border-t border-line-400/40 pt-6 text-xs text-neutral-400 sm:flex-row sm:items-center">
-          <p>{commonCopy.footer.copyright}</p>
+          <p>{copy.footer.copyright}</p>
           <p className="font-lab text-neutral-400">
             WIB (Asia/Jakarta) · IDR · Xendit Test Ready
           </p>

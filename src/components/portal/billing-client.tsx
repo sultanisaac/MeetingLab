@@ -253,7 +253,68 @@ export function PortalBillingClient({
           </p>
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Invoice Cards */}
+        <div className="divide-y divide-neutral-200 md:hidden">
+          {invoices.map((inv) => {
+            const payable =
+              inv.status === 'pending' || inv.status === 'overdue' || inv.status === 'failed';
+            return (
+              <div key={inv.id} className="space-y-3 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-lab text-xs font-bold text-navy-900">{inv.invoiceNumber}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {inv.lineItems[0]?.description ?? inv.type}
+                    </p>
+                  </div>
+                  <Badge
+                    variant={
+                      inv.status === 'paid'
+                        ? 'success'
+                        : inv.status === 'pending'
+                          ? 'signal'
+                          : 'danger'
+                    }
+                    className="shrink-0 capitalize"
+                  >
+                    {inv.status}
+                  </Badge>
+                </div>
+
+                <div className="flex items-center justify-between rounded-[10px] bg-cloud-50 px-3 py-2 text-xs">
+                  <span className="font-lab text-slate-500">Due {inv.dueDate}</span>
+                  <span className="font-lab text-sm font-extrabold text-navy-900">
+                    {formatIDR(inv.totalIdr)}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {payable ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      className="flex-1"
+                      disabled={busyKey !== null}
+                      onClick={() => void handlePayInvoice(inv.id)}
+                    >
+                      {busyKey === `pay-${inv.id}` ? 'Opening…' : 'Pay now'}
+                    </Button>
+                  ) : null}
+                  <Button asChild size="sm" variant="outline" className={payable ? '' : 'w-full'}>
+                    <Link href={`/portal/billing/invoices/${inv.id}`}>
+                      <FileText className="h-3.5 w-3.5" />
+                      View PDF
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Desktop Invoices Table */}
+        <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[680px] text-left text-sm">
             <thead>
               <tr className="border-b border-neutral-200 bg-neutral-50 font-lab text-xs uppercase text-slate-500">

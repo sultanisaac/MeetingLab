@@ -98,7 +98,26 @@ export default async function PrintableInvoicePage({
           </div>
         </div>
 
-        <table className="mt-8 w-full border-collapse text-left text-sm">
+        {/* Mobile Line Items */}
+        <div className="mt-6 space-y-2.5 sm:hidden print:hidden">
+          {invoice.lineItems.map((line, i) => (
+            <div
+              key={i}
+              className="rounded-[12px] border border-neutral-200 bg-cloud-50 p-3.5 text-xs"
+            >
+              <p className="font-semibold text-navy-900">{line.description}</p>
+              <div className="mt-2 flex items-center justify-between font-lab text-slate-500">
+                <span>
+                  {line.quantity} × {formatIDR(line.unitPriceIdr)}
+                </span>
+                <span className="font-bold text-navy-900">{formatIDR(line.amountIdr)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop & Print Line Items Table */}
+        <table className="mt-8 hidden w-full border-collapse text-left text-sm sm:table print:table">
           <thead>
             <tr className="border-y border-neutral-200 bg-cloud-50 font-lab text-xs uppercase text-slate-500">
               <th className="py-3 pl-3">Line Item</th>

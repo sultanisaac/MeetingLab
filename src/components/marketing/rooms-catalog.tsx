@@ -247,7 +247,7 @@ export function RoomsCatalog({
 
                 {isAdmin ? (
                   <Link
-                    href={`/admin/rooms?edit=${room.id}`}
+                    href={`/admin/rooms/${room.id}/edit`}
                     className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-neutral-0/95 px-2.5 py-1 text-[11px] font-bold text-navy-900 shadow-sm transition-colors hover:bg-signal-500 hover:text-ink"
                     title={`Edit ${room.name} in Admin`}
                   >

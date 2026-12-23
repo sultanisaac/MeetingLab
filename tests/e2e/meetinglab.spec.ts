@@ -147,11 +147,16 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       await adminPage.getByTestId('demo-sim-billing-cycle').click();
       await expect(adminPage.getByText(/Billing cycle simulated/i).first()).toBeVisible();
 
-      // Now Tenant logs in and verifies instant mail item, scan workflow, and simulated retry invoice
+      // Now Tenant logs in and verifies instant mail item, Copy Address card, scan workflow, and simulated retry invoice
       await tenantPage.goto('/login');
       await tenantPage.getByTestId('demo-login-tenant').click();
       await expect(tenantPage).toHaveURL(/\/portal/);
       await expect(tenantPage.getByTestId('portal-notif-count')).toBeVisible();
+      await expect(tenantPage.getByTestId('portal-address-card')).toBeVisible();
+
+      // Verify Admin Mailroom Queue (/admin/mail) shows the newly logged mail item
+      await adminPage.goto('/admin/mail');
+      await expect(adminPage.locator('table').getByText(uniqueSubject).first()).toBeVisible();
 
       // Mail & Packages: item appears immediately & scan works
       await tenantPage.goto('/portal/mail');
@@ -164,9 +169,10 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       await tenantPage.goto('/portal/billing');
       await expect(tenantPage.getByText(/Recurring payment retry/i)).toBeVisible();
 
-      // Admin Room CMS: upload real PNG to live Vercel Blob CDN + edit rating/badge -> verify live on /rooms -> revert (tests Blob del() cleanup)
+      // Admin Room CMS: dedicated edit page (/admin/rooms/[id]/edit) -> upload PNG to Vercel Blob CDN + edit rating/badge -> verify live on /rooms -> revert (tests Blob del() cleanup)
       await adminPage.goto('/admin/rooms');
       await adminPage.getByTestId('admin-edit-room-room-kbs-03').click();
+      await expect(adminPage).toHaveURL(/\/admin\/rooms\/room-kbs-03\/edit$/);
       await adminPage.getByTestId('room-photo-tab-upload').click();
       const tinyPng = Buffer.from(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
@@ -184,8 +190,10 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       await adminPage.getByLabel('Rating (1.0–5.0)').fill('5.0');
       await adminPage.getByLabel('Highlight badge (optional)').fill('Pitch Ready');
       await adminPage.getByTestId('room-editor-save').click();
-      await expect(adminPage.getByRole('dialog')).toBeHidden();
-      await expect(adminPage.getByText(/Boardroom B · Meridian VIP/i).first()).toBeVisible();
+      await expect(adminPage).toHaveURL(/\/admin\/rooms$/);
+      await expect(
+        adminPage.locator('table').getByText(/Boardroom B · Meridian VIP/i).first(),
+      ).toBeVisible();
 
       await adminPage.goto('/rooms');
       await expect(adminPage.getByText('Boardroom B · Meridian VIP')).toBeVisible();
@@ -194,12 +202,11 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
         adminPage.getByAltText('Boardroom B · Meridian VIP meeting room at MeetingLab Kebon Sirih'),
       ).toHaveAttribute('src', /public\.blob\.vercel-storage\.com|^data:image\//);
 
-      // Revert back to preset so cleanupOrphanedVercelBlob() deletes the E2E blob file cleanly
-      await adminPage.goto('/admin/rooms?edit=room-kbs-03');
-      await expect(adminPage.getByRole('dialog')).toBeVisible();
+      // Revert back to preset on dedicated edit page so cleanupOrphanedVercelBlob() deletes the E2E blob file cleanly
+      await adminPage.goto('/admin/rooms/room-kbs-03/edit');
       await adminPage.getByRole('button', { name: /Revert to preset/i }).click();
       await adminPage.getByTestId('room-editor-save').click();
-      await expect(adminPage.getByRole('dialog')).toBeHidden();
+      await expect(adminPage).toHaveURL(/\/admin\/rooms$/);
 
       // Cleanly reset demo data at end of test suite
       await adminPage.goto('/admin/demo');
@@ -237,13 +244,66 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       expect(hasOverflow, `Horizontal overflow detected on ${route} at 375px`).toBe(false);
     }
 
-    // Verify Demo Inbox floating button opens cleanly
+    // Verify Demo Inbox floating button opens cleanly on mobile
     await page.getByTestId('demo-inbox-trigger').click();
     await expect(page.getByText('MeetingLab Demo Inbox')).toBeVisible();
+    await page.getByRole('button', { name: 'Close Demo Inbox' }).click();
 
-    // Verify vOffice-style Hero Search Bar & live Google Maps embed on desktop
+    // Verify 375px mobile zero-overflow across ALL Tenant Portal pages (using 1-click Demo Banner switcher!)
+    await page.getByTestId('demo-switch-tenant').click();
+    await expect(page).toHaveURL(/\/portal/);
+    for (const portalRoute of [
+      '/portal',
+      '/portal/mail',
+      '/portal/bookings',
+      '/portal/usage',
+      '/portal/billing',
+      '/portal/documents',
+      '/portal/team',
+      '/portal/settings',
+    ]) {
+      const response = await page.goto(portalRoute);
+      expect(response?.status()).toBeLessThan(400);
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 2,
+      );
+      expect(hasOverflow, `Horizontal overflow detected on ${portalRoute} at 375px`).toBe(false);
+    }
+
+    // Verify 375px mobile zero-overflow across ALL Admin pages (using 1-click Demo Banner switcher!)
+    await page.getByTestId('demo-switch-admin').click();
+    await expect(page).toHaveURL(/\/admin/);
+    for (const adminRoute of [
+      '/admin',
+      '/admin/mail',
+      '/admin/tenants',
+      '/admin/rooms',
+      '/admin/rooms/room-kbs-03/edit',
+      '/admin/leads',
+      '/admin/revenue',
+      '/admin/demo',
+    ]) {
+      const response = await page.goto(adminRoute);
+      expect(response?.status()).toBeLessThan(400);
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 2,
+      );
+      expect(hasOverflow, `Horizontal overflow detected on ${adminRoute} at 375px`).toBe(false);
+    }
+
+    // Verify EN <-> ID (Bahasa Indonesia) language switcher on desktop
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
+    await page.getByTestId('locale-toggle-id').click();
+    await expect(
+      page.getByRole('heading', { name: /Alamat Jakarta Pusat/i }),
+    ).toBeVisible();
+    await page.getByTestId('locale-toggle-en').click();
+    await expect(
+      page.getByRole('heading', { name: /Your Jakarta address/i }),
+    ).toBeVisible();
+
+    // Verify vOffice-style Hero Search Bar & live Google Maps embed on desktop
     await expect(page.getByTestId('jakarta-google-map')).toBeVisible();
     const heroSearch = page.getByTestId('hero-workspace-search');
     await expect(heroSearch).toBeVisible();

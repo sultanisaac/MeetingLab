@@ -11,13 +11,9 @@ export const metadata: Metadata = {
 
 export const dynamic = 'force-dynamic';
 
-export default async function AdminRoomsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ edit?: string }>;
-}) {
+export default async function AdminRoomsPage() {
   await requireAdmin();
-  const [query, repos] = await Promise.all([searchParams, getRepositories()]);
+  const repos = await getRepositories();
   const config = getAppConfig();
   const [rooms, locations] = await Promise.all([
     repos.rooms.listAll(),
@@ -30,7 +26,6 @@ export default async function AdminRoomsPage({
         rooms={rooms}
         locations={locations}
         todayWib={getJakartaNowParts().dateWib}
-        initialEditRoomId={query.edit}
         useVercelBlob={config.useVercelBlob}
       />
     </div>

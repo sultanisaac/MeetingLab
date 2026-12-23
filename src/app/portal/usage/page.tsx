@@ -120,9 +120,44 @@ export default async function PortalUsagePage() {
       </div>
 
       {/* Overage Ledger */}
-      <div className="rounded-[22px] border border-neutral-200 bg-neutral-0 p-6">
+      <div className="rounded-[22px] border border-neutral-200 bg-neutral-0 p-5 sm:p-6">
         <h2 className="text-base font-bold text-navy-900">Member-rate billed sessions</h2>
-        <div className="mt-4 overflow-x-auto">
+
+        {/* Mobile Session Cards */}
+        <div className="mt-4 space-y-2.5 sm:hidden">
+          {overageBookings.length === 0 ? (
+            <p className="py-5 text-center text-xs text-slate-500">
+              All sessions so far were covered by your monthly quota.
+            </p>
+          ) : (
+            overageBookings.map((b) => (
+              <div
+                key={b.id}
+                className="rounded-[14px] border border-neutral-200 bg-cloud-50 p-3.5 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-navy-900">
+                      {roomMap.get(b.roomId)?.name ?? b.roomId}
+                    </p>
+                    <p className="mt-0.5 font-lab text-[11px] text-slate-500">
+                      {b.dateWib} · {formatHours(b.durationMinutes / 60)}
+                    </p>
+                  </div>
+                  <p className="font-lab text-sm font-extrabold text-navy-900">
+                    {formatIDR(b.totalIdr)}
+                  </p>
+                </div>
+                <p className="mt-2 font-lab text-[11px] text-success">
+                  Quota applied: {formatHours(b.quotaHoursApplied)}
+                </p>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Ledger Table */}
+        <div className="mt-4 hidden overflow-x-auto sm:block">
           <table className="w-full min-w-[540px] text-left text-sm">
             <thead>
               <tr className="border-b border-neutral-200 font-lab text-xs uppercase text-slate-500">

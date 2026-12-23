@@ -3,6 +3,7 @@ import { formatIDR } from '@/domain/format';
 import { requireAdmin } from '@/server/auth/session';
 import { getRepositories } from '@/server/repositories';
 import { RevenueChartsClient } from '@/components/admin/revenue-charts-client';
+import { RevenueExportButton } from '@/components/admin/revenue-export-button';
 
 export const metadata: Metadata = {
   title: 'Admin · Revenue & Occupancy',
@@ -70,11 +71,14 @@ export default async function AdminRevenuePage() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <div>
-        <p className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
-          FINANCIAL TELEMETRY · IDR
-        </p>
-        <h1 className="mt-1 text-h2 text-navy-900">Revenue & Occupancy</h1>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
+            FINANCIAL TELEMETRY · IDR
+          </p>
+          <h1 className="mt-1 text-h2 text-navy-900">Revenue & Occupancy</h1>
+        </div>
+        <RevenueExportButton invoices={invoices} />
       </div>
 
       {/* KPI Strip */}

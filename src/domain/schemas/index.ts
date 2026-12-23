@@ -298,6 +298,7 @@ export const mailItemSchema = z.object({
   receivedAt: z.string(),
   status: mailStatusSchema,
   envelopeVariant: z.enum(['official', 'kraft', 'box', 'bank', 'courier']).default('official'),
+  photoUrl: roomImageUrlSchema.optional(),
   notes: z.string().optional(),
   scanSummary: z.string().optional(),
   forwardAddress: z.string().optional(),
@@ -465,5 +466,6 @@ export const logMailInputSchema = z.object({
   trackingNumber: z.string().optional().default(''),
   notes: z.string().optional().default(''),
   envelopeVariant: z.enum(['official', 'kraft', 'box', 'bank', 'courier']).default('official'),
+  photoUrl: roomImageUrlSchema.optional().or(z.literal('')),
 });
 

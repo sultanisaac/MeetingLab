@@ -34,7 +34,7 @@ export default async function PortalLayout({
 
   return (
     <div className="min-h-screen">
-      <DemoBanner enabled={config.demoMode} />
+      <DemoBanner enabled={config.demoMode} currentRole={auth.user.role} />
       <PortalShell
         user={{ name: auth.user.name, email: auth.user.email, role: auth.user.role }}
         companyName={company?.name ?? `${auth.user.name} (Guest)`}

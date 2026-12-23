@@ -85,7 +85,7 @@ export default async function RoomDetailPage({
             </Link>
             {isAdmin ? (
               <Button variant="outline" size="sm" asChild>
-                <Link href={`/admin/rooms?edit=${room.id}`}>
+                <Link href={`/admin/rooms/${room.id}/edit`}>
                   <Pencil className="h-3.5 w-3.5 text-steel-600" />
                   Edit this room in Admin
                 </Link>

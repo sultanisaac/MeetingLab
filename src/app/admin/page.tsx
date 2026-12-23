@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getJakartaNowParts } from '@/domain/format';
 import { requireAdmin } from '@/server/auth/session';
+import { getAppConfig } from '@/server/config';
 import { getRepositories } from '@/server/repositories';
 import { TodayBoardClient } from '@/components/admin/today-board-client';
 
@@ -13,6 +14,7 @@ export const dynamic = 'force-dynamic';
 export default async function AdminHomePage() {
   await requireAdmin();
   const repos = await getRepositories();
+  const config = getAppConfig();
   const todayWib = getJakartaNowParts().dateWib;
 
   const [locations, rooms, todayBookings, companies] = await Promise.all([
@@ -37,6 +39,7 @@ export default async function AdminHomePage() {
         rooms={rooms}
         todayBookings={todayBookings}
         companies={sortedCompanies}
+        useVercelBlob={config.useVercelBlob}
       />
     </div>
   );

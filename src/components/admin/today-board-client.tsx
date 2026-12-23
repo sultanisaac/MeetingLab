@@ -3,15 +3,18 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  Camera,
   CheckCircle2,
   Clock,
   MailPlus,
   MapPin,
   Send,
   Users,
+  X,
 } from 'lucide-react';
 import { formatTimeRangeWib } from '@/domain/format';
 import type { Booking, Company, Location, MailCategory, Room } from '@/domain/schemas';
+import { compressRoomPhotoFile, optimizePhotoForBlobUpload } from '@/lib/compress-image';
 import { checkInBookingAction, logIncomingMailAction } from '@/server/actions/admin';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,12 +32,14 @@ export function TodayBoardClient({
   rooms,
   todayBookings,
   companies,
+  useVercelBlob = false,
 }: {
   todayWib: string;
   locations: Location[];
   rooms: Room[];
   todayBookings: Booking[];
   companies: Company[];
+  useVercelBlob?: boolean;
 }) {
   const router = useRouter();
   const { toast } = useToast();
@@ -49,7 +54,10 @@ export function TodayBoardClient({
   const [mailSender, setMailSender] = React.useState('');
   const [mailSubject, setMailSubject] = React.useState('');
   const [mailTracking, setMailTracking] = React.useState('');
+  const [mailPhotoUrl, setMailPhotoUrl] = React.useState('');
+  const [uploadingPhoto, setUploadingPhoto] = React.useState(false);
   const [loggingMail, setLoggingMail] = React.useState(false);
+  const mailFileRef = React.useRef<HTMLInputElement | null>(null);
 
   const activeBookings = React.useMemo(
     () => todayBookings.filter((b) => b.status !== 'cancelled' && b.status !== 'expired'),
@@ -88,6 +96,55 @@ export function TodayBoardClient({
     }
   };
 
+  const handleMailPhotoFile = async (file: File | null) => {
+    if (!file) return;
+    setUploadingPhoto(true);
+    try {
+      if (useVercelBlob) {
+        const uploadFile = await optimizePhotoForBlobUpload(file);
+        const body = new FormData();
+        body.append('file', uploadFile);
+        body.append('folder', 'mail');
+        const res = await fetch('/api/admin/upload', { method: 'POST', body });
+        const data = (await res.json()) as {
+          ok?: boolean;
+          url?: string;
+          fallbackRequired?: boolean;
+          error?: string;
+        };
+        if (res.ok && data.ok && data.url) {
+          setMailPhotoUrl(data.url);
+          toast({
+            title: 'Envelope photo uploaded',
+            description: 'Hosted on Vercel Blob CDN — ready to attach.',
+            variant: 'success',
+          });
+          return;
+        }
+        if (!data.fallbackRequired) {
+          throw new Error(data.error ?? 'Could not upload envelope photo.');
+        }
+      }
+
+      const compressed = await compressRoomPhotoFile(file);
+      setMailPhotoUrl(compressed.dataUrl);
+      toast({
+        title: 'Envelope photo attached',
+        description: `${compressed.kbSize} KB compressed photo ready.`,
+        variant: 'success',
+      });
+    } catch (err) {
+      toast({
+        title: 'Photo upload failed',
+        description: err instanceof Error ? err.message : 'Please try another image.',
+        variant: 'danger',
+      });
+    } finally {
+      setUploadingPhoto(false);
+      if (mailFileRef.current) mailFileRef.current.value = '';
+    }
+  };
+
   const handleLogMail = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoggingMail(true);
@@ -99,6 +156,7 @@ export function TodayBoardClient({
         sender: mailSender,
         subject: mailSubject,
         trackingNumber: mailTracking,
+        photoUrl: mailPhotoUrl,
         envelopeVariant:
           mailCategory === 'bank'
             ? 'bank'
@@ -115,6 +173,7 @@ export function TodayBoardClient({
       setMailSender('');
       setMailSubject('');
       setMailTracking('');
+      setMailPhotoUrl('');
       toast({
         title: 'Mail logged & tenant notified',
         description: res.message,
@@ -200,8 +259,66 @@ export function TodayBoardClient({
             </div>
           </div>
 
-          {/* Gantt Timeline Grid */}
-          <div className="mt-4 overflow-x-auto">
+          {/* Mobile Room-by-Room Today Schedule (zero horizontal scroll) */}
+          <div className="mt-4 space-y-2.5 md:hidden">
+            {filteredRooms.map((room) => {
+              const roomBookings = activeBookings.filter((b) => b.roomId === room.id);
+              return (
+                <div
+                  key={room.id}
+                  className="rounded-[14px] border border-neutral-200 bg-cloud-50 p-3.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-lab text-[10px] font-bold text-steel-600">{room.code}</p>
+                      <p className="truncate text-sm font-bold text-navy-900">{room.name}</p>
+                    </div>
+                    <Badge variant={roomBookings.length > 0 ? 'signal' : 'neutral'}>
+                      {roomBookings.length === 0
+                        ? 'Open all day'
+                        : `${roomBookings.length} booking${roomBookings.length > 1 ? 's' : ''}`}
+                    </Badge>
+                  </div>
+                  {roomBookings.length > 0 ? (
+                    <div className="mt-2.5 space-y-2">
+                      {roomBookings.map((b) => (
+                        <div
+                          key={b.id}
+                          className="flex items-center justify-between gap-2 rounded-[10px] border border-neutral-200 bg-neutral-0 px-3 py-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-lab text-[11px] font-bold text-steel-600">
+                              {formatTimeRangeWib(b.startMinute, b.endMinute)}
+                            </p>
+                            <p className="truncate font-bold text-navy-900">{b.title}</p>
+                            <p className="truncate text-[11px] text-slate-500">{b.bookerName}</p>
+                          </div>
+                          {b.status === 'checked_in' ? (
+                            <Badge variant="success" className="shrink-0">
+                              Checked in
+                            </Badge>
+                          ) : (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={checkingInId === b.id}
+                              onClick={() => void handleCheckIn(b.id)}
+                            >
+                              Check in
+                            </Button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Gantt Timeline Grid */}
+          <div className="mt-4 hidden overflow-x-auto md:block">
             <div className="min-w-[660px]">
               {/* Time ruler */}
               <div className="mb-2 flex items-center pl-44">
@@ -438,11 +555,57 @@ export function TodayBoardClient({
                 />
               </div>
 
+              <div>
+                <FieldLabel htmlFor="adm-mail-photo" className="text-neutral-200">
+                  Envelope / package photo (optional)
+                </FieldLabel>
+                <input
+                  ref={mailFileRef}
+                  id="adm-mail-photo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/avif"
+                  onChange={(e) => void handleMailPhotoFile(e.target.files?.[0] ?? null)}
+                  className="hidden"
+                />
+                {mailPhotoUrl ? (
+                  <div className="relative overflow-hidden rounded-[12px] border border-signal-500/60 bg-navy-950">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={mailPhotoUrl}
+                      alt="Uploaded envelope preview"
+                      className="h-28 w-full object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setMailPhotoUrl('')}
+                      aria-label="Remove envelope photo"
+                      className="absolute right-2 top-2 rounded-full bg-navy-950/90 p-1 text-neutral-0 hover:bg-danger cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={uploadingPhoto}
+                    onClick={() => mailFileRef.current?.click()}
+                    className="flex w-full items-center justify-center gap-2 rounded-[10px] border border-dashed border-line-400 bg-navy-900/60 px-3 py-2.5 text-xs font-semibold text-neutral-200 transition-colors hover:border-signal-500 hover:text-signal-500 cursor-pointer"
+                  >
+                    <Camera className="h-4 w-4 text-signal-500" />
+                    {uploadingPhoto
+                      ? 'Uploading photo…'
+                      : useVercelBlob
+                        ? 'Attach envelope photo (Vercel Blob)'
+                        : 'Attach envelope photo'}
+                  </button>
+                )}
+              </div>
+
               <Button
                 type="submit"
                 size="lg"
                 variant="primary"
-                disabled={loggingMail}
+                disabled={loggingMail || uploadingPhoto}
                 className="w-full"
                 data-testid="admin-log-mail-submit"
               >

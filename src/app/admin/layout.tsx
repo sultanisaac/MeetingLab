@@ -18,16 +18,27 @@ export default async function AdminLayout({
     getRepositories(),
   ]);
 
-  const leads = await repos.leads.listAll();
+  const [leads, mailItems] = await Promise.all([
+    repos.leads.listAll(),
+    repos.mail.listAll(),
+  ]);
   const newLeadsCount = leads.filter((l) => l.status === 'new').length;
+  const pendingMailCount = mailItems.filter(
+    (m) =>
+      m.status === 'arrived' ||
+      m.status === 'scan_requested' ||
+      m.status === 'forward_requested' ||
+      m.status === 'pickup_ready',
+  ).length;
 
   return (
     <div className="min-h-screen">
-      <DemoBanner enabled={config.demoMode} />
+      <DemoBanner enabled={config.demoMode} currentRole={auth.user.role} />
       <AdminShell
         adminName={auth.user.name}
         adminEmail={auth.user.email}
         newLeadsCount={newLeadsCount}
+        pendingMailCount={pendingMailCount}
       >
         {children}
       </AdminShell>

@@ -4,8 +4,11 @@ import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Archive,
+  ArrowLeft,
   Building2,
+  Camera,
   CheckCircle2,
+  ExternalLink,
   FileText,
   Landmark,
   Mail,
@@ -56,6 +59,9 @@ export function MailInboxClient({
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
   const [selectedId, setSelectedId] = React.useState<string | null>(
     initialSelectedId ?? items[0]?.id ?? null,
+  );
+  const [mobileDetailOpen, setMobileDetailOpen] = React.useState<boolean>(
+    Boolean(initialSelectedId),
   );
   const [forwardAddress, setForwardAddress] = React.useState(
     'Jl. Kemang Raya No. 42, Jakarta Selatan',
@@ -219,8 +225,8 @@ export function MailInboxClient({
         />
       ) : (
         <div className="grid gap-6 lg:grid-cols-12">
-          {/* Mail List */}
-          <div className="space-y-2.5 lg:col-span-6">
+          {/* Mail List (hidden on mobile while inspecting a selected mail item) */}
+          <div className={`space-y-2.5 lg:col-span-6 ${mobileDetailOpen ? 'hidden lg:block' : 'block'}`}>
             {filtered.map((item) => {
               const meta = CATEGORY_META[item.category];
               const Icon = meta.icon;
@@ -231,6 +237,7 @@ export function MailInboxClient({
                   type="button"
                   onClick={() => {
                     setSelectedId(item.id);
+                    setMobileDetailOpen(true);
                     setShowForwardForm(false);
                     setShowScanPreview(false);
                   }}
@@ -242,11 +249,27 @@ export function MailInboxClient({
                   }`}
                 >
                   <div className="flex items-start gap-3 min-w-0">
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-navy-800 text-signal-500">
-                      <Icon className="h-4 w-4" />
-                    </span>
+                    {item.photoUrl ? (
+                      <div className="mt-0.5 h-10 w-12 shrink-0 overflow-hidden rounded-[8px] border border-neutral-200 bg-navy-800">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.photoUrl}
+                          alt={`Envelope from ${item.sender}`}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                    ) : (
+                      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-navy-800 text-signal-500">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                    )}
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-navy-900">{item.sender}</p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-sm font-bold text-navy-900">{item.sender}</p>
+                        {item.photoUrl ? (
+                          <Camera className="h-3 w-3 shrink-0 text-steel-600" />
+                        ) : null}
+                      </div>
                       <p className="mt-0.5 line-clamp-1 text-xs text-slate-500">{item.subject}</p>
                       <p className="mt-1 font-lab text-[11px] text-neutral-500">
                         {meta.label} · {formatIsoToWib(item.receivedAt)} WIB
@@ -270,23 +293,67 @@ export function MailInboxClient({
             })}
           </div>
 
-          {/* Detail Inspector Drawer/Card */}
+          {/* Detail Inspector Drawer/Card (full-width on mobile with Back button, sticky right pane on lg+) */}
           {selected ? (
-            <div className="lg:col-span-6">
-              <div className="sticky top-22 rounded-[22px] border border-neutral-200 bg-neutral-0 p-6 shadow-[var(--shadow-floating)]">
-                {/* Envelope Visual Placeholder */}
-                <div className="relative overflow-hidden rounded-[16px] border border-line-400/50 bg-navy-800 p-5 text-neutral-0">
-                  <div className="flex items-center justify-between font-lab text-[11px] text-signal-500">
-                    <span>ENVELOPE CAPTURE · {locMap.get(selected.locationId)?.shortName.toUpperCase()}</span>
-                    <span>{selected.trackingNumber ?? 'NO TRACKING ID'}</span>
+            <div className={`lg:col-span-6 ${mobileDetailOpen ? 'block' : 'hidden lg:block'}`}>
+              <button
+                type="button"
+                onClick={() => setMobileDetailOpen(false)}
+                className="mb-3 inline-flex items-center gap-1.5 rounded-[10px] border border-neutral-200 bg-neutral-0 px-3 py-2 text-xs font-bold text-navy-900 hover:bg-mist-100 lg:hidden cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5 text-steel-600" />
+                Back to mail list
+              </button>
+              <div className="rounded-[22px] border border-neutral-200 bg-neutral-0 p-5 shadow-[var(--shadow-floating)] sm:p-6 lg:sticky lg:top-22">
+                {/* Real Envelope/Package Photo (when uploaded by reception) or Styled Capture Card */}
+                {selected.photoUrl ? (
+                  <div className="overflow-hidden rounded-[16px] border border-neutral-200 bg-navy-950">
+                    <div className="relative aspect-[16/10] w-full">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={selected.photoUrl}
+                        alt={`Reception envelope photo from ${selected.sender}`}
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-navy-950/90 px-2.5 py-1 font-lab text-[10px] font-bold text-signal-500">
+                        <Camera className="h-3 w-3" />
+                        LOBBY PHOTO · {locMap.get(selected.locationId)?.shortName.toUpperCase()}
+                      </div>
+                      {selected.photoUrl.startsWith('http') ? (
+                        <a
+                          href={selected.photoUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full bg-neutral-0/95 px-2.5 py-1 text-[11px] font-bold text-navy-900 shadow-sm hover:bg-signal-500 hover:text-ink"
+                        >
+                          Open full photo
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      ) : null}
+                    </div>
+                    <div className="border-t border-line-400/40 bg-navy-900 px-4 py-3 text-neutral-0">
+                      <p className="text-sm font-bold">{selected.sender}</p>
+                      <p className="text-xs text-neutral-300">{selected.subject}</p>
+                    </div>
                   </div>
-                  <div className="mt-4 rounded-[12px] border border-dashed border-line-400 bg-navy-950/75 p-4">
-                    <p className="font-lab text-[10px] uppercase text-neutral-400">FROM</p>
-                    <p className="text-sm font-bold text-neutral-0">{selected.sender}</p>
-                    <p className="mt-2 font-lab text-[10px] uppercase text-neutral-400">ITEM / RE</p>
-                    <p className="text-xs text-neutral-200">{selected.subject}</p>
+                ) : (
+                  <div className="relative overflow-hidden rounded-[16px] border border-line-400/50 bg-navy-800 p-5 text-neutral-0">
+                    <div className="flex items-center justify-between font-lab text-[11px] text-signal-500">
+                      <span>
+                        ENVELOPE CAPTURE · {locMap.get(selected.locationId)?.shortName.toUpperCase()}
+                      </span>
+                      <span>{selected.trackingNumber ?? 'NO TRACKING ID'}</span>
+                    </div>
+                    <div className="mt-4 rounded-[12px] border border-dashed border-line-400 bg-navy-950/75 p-4">
+                      <p className="font-lab text-[10px] uppercase text-neutral-400">FROM</p>
+                      <p className="text-sm font-bold text-neutral-0">{selected.sender}</p>
+                      <p className="mt-2 font-lab text-[10px] uppercase text-neutral-400">
+                        ITEM / RE
+                      </p>
+                      <p className="text-xs text-neutral-200">{selected.subject}</p>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
                   <Badge variant="signal" className="capitalize">

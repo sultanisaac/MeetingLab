@@ -24,6 +24,7 @@ import { getRepositories } from '@/server/repositories';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { MailDropBadge } from '@/components/motion/blueprint-signal';
+import { CopyAddressCard } from '@/components/portal/copy-address-card';
 
 export const metadata: Metadata = {
   title: 'Tenant Portal Dashboard',
@@ -171,6 +172,19 @@ export default async function PortalDashboardPage({
             <Link href="/portal/billing">Review & pay now</Link>
           </Button>
         </div>
+      ) : null}
+
+      {/* Official Central Jakarta Address 1-Click Copy Bar */}
+      {company && location ? (
+        <CopyAddressCard
+          companyName={company.name}
+          domicileNumber={company.domicileNumber}
+          buildingName={location.buildingName}
+          streetAddress={location.streetAddress}
+          district={location.district}
+          city={location.city}
+          postalCode={location.postalCode}
+        />
       ) : null}
 
       {/* Top KPI Cards: Plan Card + Quota Ring + Mail Signal */}
