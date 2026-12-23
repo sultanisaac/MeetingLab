@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowRight, Clock, MapPin, Phone, TrainFront } from 'lucide-react';
+import { getDictionary } from '@/i18n';
+import { getServerLocale } from '@/i18n/server';
 import { getRepositories } from '@/server/repositories';
 import { JakartaGoogleMap } from '@/components/marketing/jakarta-google-map';
 import { Badge } from '@/components/ui/badge';
@@ -15,7 +17,8 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function LocationsPage() {
-  const repos = await getRepositories();
+  const [repos, locale] = await Promise.all([getRepositories(), getServerLocale()]);
+  const t = getDictionary(locale).pages.locations;
   const [locations, rooms] = await Promise.all([
     repos.locations.listAll(),
     repos.rooms.listAll(),
@@ -25,15 +28,9 @@ export default async function LocationsPage() {
     <>
       <section className="border-b border-neutral-200 bg-blueprint-light py-14 text-navy-900 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <Badge variant="signal">JAKARTA PUSAT · 3 HUBS</Badge>
-          <h1 className="mt-4 text-h1 text-navy-900">
-            Three Central Jakarta addresses built around transit
-          </h1>
-          <p className="mt-3 max-w-2xl text-base text-slate-500">
-            Every MeetingLab hub sits inside a commercial-zoned Jakarta Pusat building within an
-            easy walk of MRT, KRL, and TransJakarta corridors. (Building names and street numbers
-            are fictional for this demo.)
-          </p>
+          <Badge variant="signal">{t.badge}</Badge>
+          <h1 className="mt-4 text-h1 text-navy-900">{t.title}</h1>
+          <p className="mt-3 max-w-2xl text-base text-slate-500">{t.subtitle}</p>
         </div>
       </section>
 
@@ -83,19 +80,21 @@ export default async function LocationsPage() {
 
                     <div className="mt-4">
                       <p className="font-lab text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                        Nearest Transit
+                        {t.nearestTransit}
                       </p>
                       <ul className="mt-2 space-y-1.5">
-                        {loc.transit.map((t) => (
+                        {loc.transit.map((tr) => (
                           <li
-                            key={t.station}
+                            key={tr.station}
                             className="flex items-center justify-between rounded-[8px] bg-cloud-50 px-3 py-1.5 text-xs"
                           >
                             <span className="inline-flex items-center gap-1.5 font-medium text-navy-900">
                               <TrainFront className="h-3.5 w-3.5 text-steel-600" />
-                              {t.station}
+                              {tr.station}
                             </span>
-                            <span className="font-lab text-slate-500">{t.walkMinutes} min walk</span>
+                            <span className="font-lab text-slate-500">
+                              {tr.walkMinutes} {t.minWalk}
+                            </span>
                           </li>
                         ))}
                       </ul>
@@ -104,11 +103,11 @@ export default async function LocationsPage() {
 
                   <div className="mt-6 grid grid-cols-2 gap-2.5">
                     <Button variant="outline" size="sm" asChild>
-                      <Link href={`/contact?location=${loc.id}`}>Book tour</Link>
+                      <Link href={`/contact?location=${loc.id}`}>{t.bookTour}</Link>
                     </Button>
                     <Button variant="primary" size="sm" asChild>
                       <Link href={`/book?location=${loc.id}`}>
-                        Book room
+                        {t.bookRoom}
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </Button>

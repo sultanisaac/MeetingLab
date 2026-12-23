@@ -50,7 +50,7 @@ export function AdminShell({
   return (
     <div className="flex min-h-screen bg-cloud-50">
       {/* Desktop Navy Sidebar */}
-      <aside className="no-print hidden w-64 shrink-0 flex-col border-r border-line-400/40 bg-navy-950 text-neutral-0 lg:flex">
+      <aside className="no-print hidden w-64 shrink-0 flex-col border-r border-line-400/40 bg-navy-950 text-neutral-0 lg:sticky lg:top-0 lg:flex lg:h-screen">
         <div className="flex h-16 items-center justify-between border-b border-line-400/30 px-4">
           <Link href="/admin">
             <BrandLogo dark />
@@ -60,7 +60,7 @@ export function AdminShell({
           </Badge>
         </div>
 
-        <nav aria-label="Admin navigation" className="flex-1 space-y-1 p-3">
+        <nav aria-label="Admin navigation" className="flex-1 space-y-1 overflow-y-auto p-3">
           {ADMIN_NAV.map((item) => {
             const Icon = item.icon;
             const active =

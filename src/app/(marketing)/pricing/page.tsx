@@ -4,6 +4,7 @@ import { BOOKING_ADDONS, ROOM_TYPE_RATES } from '@/domain/constants';
 import { formatIDR } from '@/domain/format';
 import { getMemberHourlyRateIdr } from '@/domain/pricing';
 import { getDictionary } from '@/i18n';
+import { getServerLocale } from '@/i18n/server';
 import { getRepositories } from '@/server/repositories';
 import { PricingSection } from '@/components/marketing/pricing-section';
 import {
@@ -24,28 +25,25 @@ export const metadata: Metadata = {
 export const dynamic = 'force-dynamic';
 
 export default async function PricingPage() {
-  const repos = await getRepositories();
+  const [repos, locale] = await Promise.all([getRepositories(), getServerLocale()]);
   const plans = await repos.plans.listAll();
-  const faqs = getDictionary('en').marketing.faqs;
+  const dict = getDictionary(locale);
+  const faqs = dict.marketing.faqs;
+  const t = dict.pages.pricing;
 
   return (
     <>
       <section className="border-b border-neutral-200 bg-blueprint-light py-14 text-navy-900 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 text-center sm:px-6">
-          <Badge variant="signal">TRANSPARENT IDR PRICING · NO HIDDEN FEES</Badge>
-          <h1 className="mx-auto mt-4 max-w-3xl text-h1 text-navy-900">
-            SaaS pricing for Jakarta&apos;s sharpest workspace
-          </h1>
-          <p className="mx-auto mt-3 max-w-2xl text-base text-slate-500">
-            Toggle Monthly or Yearly (2 months free), compare included meeting hours and mail scans,
-            and check out instantly with Xendit.
-          </p>
+          <Badge variant="signal">{t.badge}</Badge>
+          <h1 className="mx-auto mt-4 max-w-3xl text-h1 text-navy-900">{t.title}</h1>
+          <p className="mx-auto mt-3 max-w-2xl text-base text-slate-500">{t.subtitle}</p>
         </div>
       </section>
 
       <section className="bg-cloud-50 py-14 sm:py-18">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <PricingSection plans={plans} showComparison />
+          <PricingSection plans={plans} showComparison locale={locale} />
         </div>
       </section>
 
@@ -54,11 +52,9 @@ export default async function PricingPage() {
         <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-12">
           <div className="rounded-[22px] border border-neutral-200 bg-neutral-0 p-6 lg:col-span-6">
             <span className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
-              HOURLY ROOM RATES (WIB)
+              {t.hourlyEyebrow}
             </span>
-            <h2 className="mt-1.5 text-h3 text-navy-900">
-              Pay-per-hour rooms (20% off for members)
-            </h2>
+            <h2 className="mt-1.5 text-h3 text-navy-900">{t.hourlyTitle}</h2>
             <div className="mt-5 divide-y divide-neutral-200">
               {Object.entries(ROOM_TYPE_RATES).map(([key, item]) => (
                 <div key={key} className="flex items-center justify-between py-3.5 text-sm">
@@ -76,15 +72,15 @@ export default async function PricingPage() {
               ))}
             </div>
             <Button asChild variant="primary" className="mt-5 w-full">
-              <Link href="/book">Book a room by the hour</Link>
+              <Link href="/book">{t.hourlyCta}</Link>
             </Button>
           </div>
 
           <div className="rounded-[22px] border border-neutral-200 bg-neutral-0 p-6 lg:col-span-6">
             <span className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
-              OPTIONAL MEETING ADD-ONS
+              {t.addonsEyebrow}
             </span>
-            <h2 className="mt-1.5 text-h3 text-navy-900">Hospitality & AV extras</h2>
+            <h2 className="mt-1.5 text-h3 text-navy-900">{t.addonsTitle}</h2>
             <div className="mt-5 divide-y divide-neutral-200">
               {BOOKING_ADDONS.map((addon) => (
                 <div key={addon.id} className="flex items-start justify-between gap-4 py-3.5 text-sm">
@@ -107,7 +103,7 @@ export default async function PricingPage() {
 
       <section className="bg-cloud-50 py-14 sm:py-18">
         <div className="mx-auto max-w-4xl px-4 sm:px-6">
-          <h2 className="text-center text-h2 text-navy-900">Billing & Plan FAQ</h2>
+          <h2 className="text-center text-h2 text-navy-900">{t.faqTitle}</h2>
           <div className="mt-8 rounded-[22px] border border-neutral-200 bg-neutral-0 px-6 py-2">
             <Accordion type="single" collapsible defaultValue="p-faq-0">
               {faqs.map((faq, idx) => (
