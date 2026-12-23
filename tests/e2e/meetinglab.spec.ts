@@ -244,6 +244,13 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       expect(hasOverflow, `Horizontal overflow detected on ${route} at 375px`).toBe(false);
     }
 
+    // Verify sticky header stays pinned at top when scrolling down on Public page
+    await page.goto('/');
+    await page.evaluate(() => window.scrollTo(0, 600));
+    const publicHeaderTop = await page.locator('header').first().evaluate((el) => el.getBoundingClientRect().top);
+    expect(publicHeaderTop, 'Public sticky header scrolled away').toBeGreaterThanOrEqual(-1);
+    expect(publicHeaderTop, 'Public sticky header scrolled away').toBeLessThanOrEqual(2);
+
     // Verify Demo Inbox floating button opens cleanly on mobile
     await page.getByTestId('demo-inbox-trigger').click();
     await expect(page.getByText('MeetingLab Demo Inbox')).toBeVisible();
@@ -270,6 +277,13 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       expect(hasOverflow, `Horizontal overflow detected on ${portalRoute} at 375px`).toBe(false);
     }
 
+    // Verify sticky header stays pinned at top when scrolling down on Tenant Portal
+    await page.goto('/portal');
+    await page.evaluate(() => window.scrollTo(0, 600));
+    const portalHeaderTop = await page.locator('header').first().evaluate((el) => el.getBoundingClientRect().top);
+    expect(portalHeaderTop, 'Portal sticky header scrolled away').toBeGreaterThanOrEqual(-1);
+    expect(portalHeaderTop, 'Portal sticky header scrolled away').toBeLessThanOrEqual(2);
+
     // Verify 375px mobile zero-overflow across ALL Admin pages (using 1-click Demo Banner switcher!)
     await page.getByTestId('demo-switch-admin').click();
     await expect(page).toHaveURL(/\/admin/);
@@ -291,17 +305,68 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       expect(hasOverflow, `Horizontal overflow detected on ${adminRoute} at 375px`).toBe(false);
     }
 
-    // Verify EN <-> ID (Bahasa Indonesia) language switcher on desktop
+    // Verify sticky header stays pinned at top when scrolling down on Admin Console
+    await page.goto('/admin');
+    await page.evaluate(() => window.scrollTo(0, 600));
+    const adminHeaderTop = await page.locator('header').first().evaluate((el) => el.getBoundingClientRect().top);
+    expect(adminHeaderTop, 'Admin sticky header scrolled away').toBeGreaterThanOrEqual(-1);
+    expect(adminHeaderTop, 'Admin sticky header scrolled away').toBeLessThanOrEqual(2);
+
+    // Verify EN <-> ID (Bahasa Indonesia) language switcher across Home & all public subpages
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/');
     await page.getByTestId('locale-toggle-id').click();
     await expect(
       page.getByRole('heading', { name: /Alamat Jakarta Pusat/i }),
     ).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /Tiga pilar ruang kerja/i }),
+    ).toBeVisible();
+
+    await page.goto('/rooms');
+    await expect(
+      page.getByRole('heading', { name: /Booking ruang meeting per jam dalam WIB/i }),
+    ).toBeVisible();
+
+    await page.goto('/pricing');
+    await expect(
+      page.getByRole('heading', { name: /Harga transparan untuk ruang kerja terbaik Jakarta/i }),
+    ).toBeVisible();
+
+    await page.goto('/virtual-office');
+    await expect(
+      page.getByRole('heading', { name: /Alamat bisnis bergengsi Jakarta Pusat/i }),
+    ).toBeVisible();
+
+    await page.goto('/locations');
+    await expect(
+      page.getByRole('heading', { name: /Tiga alamat Jakarta Pusat yang terhubung MRT/i }),
+    ).toBeVisible();
+
+    await page.goto('/contact');
+    await expect(
+      page.getByRole('heading', { name: /Jadwalkan tur 20 menit di Jakarta Pusat/i }),
+    ).toBeVisible();
+
+    await page.goto('/');
     await page.getByTestId('locale-toggle-en').click();
     await expect(
       page.getByRole('heading', { name: /Your Jakarta address/i }),
     ).toBeVisible();
+
+    // Verify hero media stays in static-image mode under reduced-motion / constrained mode
+    const heroMediaReduced = page.getByTestId('hero-media-background');
+    await expect(heroMediaReduced).toHaveAttribute('data-media-mode', 'image');
+    await expect(heroMediaReduced.locator('video')).toHaveCount(0);
+
+    // Verify adaptive hero media mounts video on desktop with normal motion & good connection
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(heroMediaReduced.locator('video source')).toHaveAttribute(
+      'src',
+      '/Homepage/Hero-section/Hero-section.mp4',
+    );
+    const heroVideoHead = await page.request.head('/Homepage/Hero-section/Hero-section.mp4');
+    expect(heroVideoHead.status()).toBe(200);
 
     // Verify vOffice-style Hero Search Bar & live Google Maps embed on desktop
     await expect(page.getByTestId('jakarta-google-map')).toBeVisible();

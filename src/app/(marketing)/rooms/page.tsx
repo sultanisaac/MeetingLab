@@ -7,6 +7,8 @@ import {
   isRoomAvailableNow,
 } from '@/domain/availability';
 import { getJakartaNowParts } from '@/domain/format';
+import { getDictionary } from '@/i18n';
+import { getServerLocale } from '@/i18n/server';
 import { getCurrentAuth } from '@/server/auth/session';
 import { getRepositories } from '@/server/repositories';
 import { RoomsCatalog, type RoomCatalogEntry } from '@/components/marketing/rooms-catalog';
@@ -26,11 +28,13 @@ export default async function RoomsPage({
 }: {
   searchParams: Promise<{ location?: string; capacity?: string }>;
 }) {
-  const [query, repos, auth] = await Promise.all([
+  const [query, repos, auth, locale] = await Promise.all([
     searchParams,
     getRepositories(),
     getCurrentAuth(),
+    getServerLocale(),
   ]);
+  const t = getDictionary(locale).pages.rooms;
   const isAdmin = auth?.user.role === 'admin';
   const todayWib = getJakartaNowParts().dateWib;
   const [locations, rooms, todayBookings] = await Promise.all([
@@ -80,24 +84,19 @@ export default async function RoomsPage({
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Badge variant="signal">
-              {activeRooms.length} ROOMS · {locations.length} CENTRAL JAKARTA HUBS
+              {activeRooms.length} {t.roomsWord} · {locations.length} {t.badgeSuffix}
             </Badge>
             {isAdmin ? (
               <Button variant="outline" size="sm" asChild>
                 <Link href="/admin/rooms">
                   <Settings2 className="h-3.5 w-3.5 text-steel-600" />
-                  Manage rooms in Admin
+                  {t.manageAdmin}
                 </Link>
               </Button>
             ) : null}
           </div>
-          <h1 className="mt-4 text-h1 text-navy-900">
-            Book meeting rooms by the hour in WIB
-          </h1>
-          <p className="mt-3 max-w-2xl text-base text-slate-500">
-            30-minute granularity, 1-hour minimum, instant Xendit payment, and automatic 20% member
-            savings for Virtual Office tenants.
-          </p>
+          <h1 className="mt-4 text-h1 text-navy-900">{t.title}</h1>
+          <p className="mt-3 max-w-2xl text-base text-slate-500">{t.subtitle}</p>
         </div>
       </section>
 

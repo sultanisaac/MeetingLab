@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { BillingCycle, Location, Plan, PlanId, Room } from '@/domain/schemas';
 import { formatIDR } from '@/domain/format';
+import { getDictionary, type SupportedLocale } from '@/i18n';
 import { Button } from '@/components/ui/button';
 
 type SearchTab = 'rooms' | 'virtual_office' | 'event_lab';
@@ -25,13 +26,16 @@ export function HeroSearchBar({
   rooms,
   plans,
   todayWib,
+  locale = 'en',
 }: {
   locations: Location[];
   rooms: Room[];
   plans: Plan[];
   todayWib: string;
+  locale?: SupportedLocale;
 }) {
   const router = useRouter();
+  const t = getDictionary(locale).pages.heroSearch;
   const [tab, setTab] = React.useState<SearchTab>('rooms');
 
   // Meeting Rooms state
@@ -86,9 +90,9 @@ export function HeroSearchBar({
   };
 
   const tabs: Array<{ id: SearchTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-    { id: 'rooms', label: 'Meeting Rooms', icon: Users },
-    { id: 'virtual_office', label: 'Virtual Office', icon: Building2 },
-    { id: 'event_lab', label: 'Event Lab', icon: Presentation },
+    { id: 'rooms', label: t.tabs.rooms, icon: Users },
+    { id: 'virtual_office', label: t.tabs.virtualOffice, icon: Building2 },
+    { id: 'event_lab', label: t.tabs.eventLab, icon: Presentation },
   ];
 
   const quickChips = [
@@ -101,8 +105,8 @@ export function HeroSearchBar({
 
   return (
     <div className="w-full" data-testid="hero-workspace-search">
-      {/* Floating White vOffice-Style Finder Card */}
-      <div className="overflow-hidden rounded-[22px] border border-neutral-200 bg-neutral-0 shadow-[var(--shadow-floating)]">
+      {/* Floating White Workspace Finder Card */}
+      <div className="overflow-hidden rounded-[22px] border border-neutral-200/90 bg-neutral-0 ring-1 ring-ink/5 shadow-[0_22px_50px_-14px_rgba(13,19,24,0.22)]">
         {/* Top Segmented Service Tabs */}
         <div
           role="tablist"
@@ -150,7 +154,7 @@ export function HeroSearchBar({
                 className="mb-1.5 flex items-center gap-1.5 font-lab text-[11px] font-bold uppercase tracking-wider text-slate-500"
               >
                 <MapPin className="h-3.5 w-3.5 text-steel-600" />
-                Central Jakarta Hub
+                {t.hubLabel}
               </label>
               <select
                 id="hero-room-loc"
@@ -158,7 +162,7 @@ export function HeroSearchBar({
                 onChange={(e) => setLocationId(e.target.value)}
                 className="h-11 w-full rounded-[10px] border border-neutral-300 bg-cloud-50 px-3 text-sm font-semibold text-navy-900 transition-colors focus-visible:border-navy-800 focus-visible:bg-neutral-0"
               >
-                <option value="all">All Central Jakarta (3 hubs)</option>
+                <option value="all">{t.allHubs}</option>
                 {locations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
                     {loc.shortName} — {loc.buildingName}
@@ -173,7 +177,7 @@ export function HeroSearchBar({
                 className="mb-1.5 flex items-center gap-1.5 font-lab text-[11px] font-bold uppercase tracking-wider text-slate-500"
               >
                 <Users className="h-3.5 w-3.5 text-steel-600" />
-                Room Capacity
+                {t.capacityLabel}
               </label>
               <select
                 id="hero-room-cap"
@@ -181,7 +185,7 @@ export function HeroSearchBar({
                 onChange={(e) => setCapacity(Number(e.target.value))}
                 className="h-11 w-full rounded-[10px] border border-neutral-300 bg-cloud-50 px-3 text-sm font-semibold text-navy-900 transition-colors focus-visible:border-navy-800 focus-visible:bg-neutral-0"
               >
-                <option value={0}>Any size (2–40 pax)</option>
+                <option value={0}>{t.anySize}</option>
                 <option value={2}>Focus Pod (2 pax · Rp 90k/h)</option>
                 <option value={4}>Huddle Room (4 pax · Rp 150k/h)</option>
                 <option value={8}>Boardroom (8 pax · Rp 275k/h)</option>
@@ -195,7 +199,7 @@ export function HeroSearchBar({
                 className="mb-1.5 flex items-center gap-1.5 font-lab text-[11px] font-bold uppercase tracking-wider text-slate-500"
               >
                 <Calendar className="h-3.5 w-3.5 text-steel-600" />
-                Date (WIB)
+                {t.dateLabel}
               </label>
               <input
                 id="hero-room-date"
@@ -216,7 +220,7 @@ export function HeroSearchBar({
                 data-testid="hero-search-submit"
               >
                 <Search className="h-4 w-4" />
-                Find room
+                {t.findRoom}
               </Button>
             </div>
           </form>
@@ -234,7 +238,7 @@ export function HeroSearchBar({
                 className="mb-1.5 flex items-center gap-1.5 font-lab text-[11px] font-bold uppercase tracking-wider text-slate-500"
               >
                 <MapPin className="h-3.5 w-3.5 text-steel-600" />
-                Business Address Hub
+                {t.voHubLabel}
               </label>
               <select
                 id="hero-vo-loc"
@@ -256,7 +260,7 @@ export function HeroSearchBar({
                 className="mb-1.5 flex items-center gap-1.5 font-lab text-[11px] font-bold uppercase tracking-wider text-slate-500"
               >
                 <Sparkles className="h-3.5 w-3.5 text-steel-600" />
-                Virtual Office Tier
+                {t.voTierLabel}
               </label>
               <select
                 id="hero-vo-plan"
@@ -279,7 +283,7 @@ export function HeroSearchBar({
                 htmlFor="hero-vo-cycle"
                 className="mb-1.5 block font-lab text-[11px] font-bold uppercase tracking-wider text-slate-500"
               >
-                Billing Cycle
+                {t.billingCycleLabel}
               </label>
               <select
                 id="hero-vo-cycle"
@@ -287,14 +291,14 @@ export function HeroSearchBar({
                 onChange={(e) => setVoCycle(e.target.value as BillingCycle)}
                 className="h-11 w-full rounded-[10px] border border-neutral-300 bg-cloud-50 px-3 text-sm font-semibold text-navy-900"
               >
-                <option value="yearly">Yearly (-2 mo)</option>
-                <option value="monthly">Monthly</option>
+                <option value="yearly">{t.yearlyOption}</option>
+                <option value="monthly">{t.monthlyOption}</option>
               </select>
             </div>
 
             <div className="lg:col-span-2">
               <Button type="submit" size="lg" variant="primary" className="h-11 w-full">
-                Activate
+                {t.activateBtn}
                 <ArrowUpRight className="h-4 w-4" />
               </Button>
             </div>
@@ -313,7 +317,7 @@ export function HeroSearchBar({
                 className="mb-1.5 flex items-center gap-1.5 font-lab text-[11px] font-bold uppercase tracking-wider text-slate-500"
               >
                 <Presentation className="h-3.5 w-3.5 text-steel-600" />
-                Event & Pitch Space
+                {t.eventSpaceLabel}
               </label>
               <select
                 id="hero-event-room"
@@ -335,7 +339,7 @@ export function HeroSearchBar({
                 className="mb-1.5 flex items-center gap-1.5 font-lab text-[11px] font-bold uppercase tracking-wider text-slate-500"
               >
                 <Calendar className="h-3.5 w-3.5 text-steel-600" />
-                Event Date (WIB)
+                {t.eventDateLabel}
               </label>
               <input
                 id="hero-event-date"
@@ -350,7 +354,7 @@ export function HeroSearchBar({
             <div className="lg:col-span-3">
               <Button type="submit" size="lg" variant="primary" className="h-11 w-full">
                 <Search className="h-4 w-4" />
-                Check event slots
+                {t.checkEventSlots}
               </Button>
             </div>
           </form>
@@ -360,7 +364,7 @@ export function HeroSearchBar({
       {/* Quick Filter Pills Row (vOffice Marketplace Style) */}
       <div className="mt-3.5 flex flex-wrap items-center gap-2">
         <span className="font-lab text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Popular:
+          {t.popularLabel}
         </span>
         {quickChips.map((chip) => (
           <Link

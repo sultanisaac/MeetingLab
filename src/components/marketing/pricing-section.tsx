@@ -6,6 +6,7 @@ import { motion } from 'motion/react';
 import { Check, Minus, ArrowRight, Sparkles } from 'lucide-react';
 import { formatIDR } from '@/domain/format';
 import type { BillingCycle, Plan } from '@/domain/schemas';
+import { getDictionary, type SupportedLocale } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { NumberRoll } from '@/components/motion/blueprint-signal';
@@ -14,12 +15,15 @@ export function PricingSection({
   plans,
   showComparison = false,
   compact = false,
+  locale = 'en',
 }: {
   plans: Plan[];
   showComparison?: boolean;
   compact?: boolean;
+  locale?: SupportedLocale;
 }) {
   const [cycle, setCycle] = React.useState<BillingCycle>('monthly');
+  const t = getDictionary(locale).pages.pricing;
 
   return (
     <div>
@@ -50,15 +54,13 @@ export function PricingSection({
                     className="absolute inset-0 -z-10 rounded-full bg-navy-900"
                   />
                 ) : null}
-                {option === 'monthly' ? 'Monthly' : 'Yearly (2 months free)'}
+                {option === 'monthly' ? t.monthlyBtn : t.yearlyBtn}
               </button>
             );
           })}
         </div>
         <p className="font-lab text-xs text-slate-500">
-          {cycle === 'yearly'
-            ? 'Yearly billing saves 2 full months — billed annually via Xendit.'
-            : 'Switch to Yearly anytime to unlock 2 months free. PPN 11% calculated at checkout.'}
+          {cycle === 'yearly' ? t.yearlyNote : t.monthlyNote}
         </p>
       </div>
 
@@ -219,10 +221,8 @@ export function PricingSection({
         return (
           <div className="mt-14 overflow-hidden rounded-[22px] border border-neutral-200 bg-neutral-0">
             <div className="border-b border-neutral-200 bg-cloud-50 px-5 py-4 sm:px-6">
-              <h3 className="text-lg font-bold text-navy-900">Full plan comparison matrix</h3>
-              <p className="text-xs text-slate-500">
-                Every plan includes instant Xendit billing, WIB room booking, and a Tenant Portal login.
-              </p>
+              <h3 className="text-lg font-bold text-navy-900">{t.matrixTitle}</h3>
+              <p className="text-xs text-slate-500">{t.matrixSubtitle}</p>
             </div>
 
             {/* Mobile Per-Capability Comparison Cards */}

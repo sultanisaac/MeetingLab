@@ -65,7 +65,7 @@
   body {
     background-color: var(--color-cloud-50);
     color: var(--color-navy-900);
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   /* Accessible visible gold focus ring everywhere */

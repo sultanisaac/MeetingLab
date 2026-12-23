@@ -81,7 +81,7 @@ export function PortalShell({
     <div className="flex min-h-screen bg-cloud-50">
       {/* Desktop Collapsible Deep Navy Sidebar */}
       <aside
-        className={`no-print hidden shrink-0 flex-col border-r border-line-400/40 bg-navy-950 text-neutral-0 transition-all duration-200 lg:flex ${
+        className={`no-print hidden shrink-0 flex-col border-r border-line-400/40 bg-navy-950 text-neutral-0 transition-all duration-200 lg:sticky lg:top-0 lg:flex lg:h-screen ${
           collapsed ? 'w-[76px]' : 'w-64'
         }`}
       >
@@ -132,7 +132,7 @@ export function PortalShell({
         ) : null}
 
         {/* Nav Links */}
-        <nav aria-label="Portal sidebar" className="flex-1 space-y-1 p-3">
+        <nav aria-label="Portal sidebar" className="flex-1 space-y-1 overflow-y-auto p-3">
           {PORTAL_NAV.map((item) => {
             const Icon = item.icon;
             const active =
