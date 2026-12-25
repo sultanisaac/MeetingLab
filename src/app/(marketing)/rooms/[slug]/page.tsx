@@ -13,7 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import { computeDailyAvailability, findNextAvailableHourLabel } from '@/domain/availability';
-import { formatIDR, getJakartaNowParts } from '@/domain/format';
+import { formatIDR, getJakartaNowParts, minutesToTime } from '@/domain/format';
 import { getCurrentAuth } from '@/server/auth/session';
 import { getRepositories } from '@/server/repositories';
 import { RoomImage } from '@/components/rooms/room-image';
@@ -227,32 +227,33 @@ export default async function RoomDetailPage({
             <div className="mt-4 rounded-[14px] bg-cloud-50 p-4">
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold text-navy-900">Today&apos;s WIB availability ({todayWib})</span>
-                <span className="font-lab text-steel-600">{openSlots.length / 2} h open</span>
+                <span className="font-lab text-steel-600">{openSlots.length} h open</span>
               </div>
               <p className="mt-1 inline-flex items-center gap-1.5 font-lab text-xs text-slate-500">
                 <Clock className="h-3.5 w-3.5 text-success" />
                 Next free window: {nextFree ?? 'Tomorrow 08:00–09:00 WIB'}
               </p>
 
-              <div className="mt-3 grid grid-cols-4 gap-1.5">
-                {availability.slice(0, 16).map((slot) =>
-                  slot.status === 'available' ? (
+              <div className="mt-3 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                {availability.map((slot) => {
+                  const rangeLabel = `${slot.slotKey} - ${minutesToTime(slot.endMinute)}`;
+                  return slot.status === 'available' ? (
                     <Link
                       key={slot.slotKey}
                       href={`/book?room=${room.id}&date=${todayWib}&start=${slot.slotKey}`}
-                      className="rounded-[6px] border border-neutral-200 bg-neutral-0 py-1.5 text-center font-lab text-[11px] font-bold text-navy-900 transition-colors hover:border-signal-500 hover:bg-signal-100"
+                      className="whitespace-nowrap rounded-[8px] border border-neutral-200 bg-neutral-0 px-2 py-2 text-center font-lab text-[11px] font-bold text-navy-900 transition-colors hover:border-signal-500 hover:bg-signal-100"
                     >
-                      {slot.slotKey}
+                      {rangeLabel}
                     </Link>
                   ) : (
                     <span
                       key={slot.slotKey}
-                      className="rounded-[6px] bg-mist-100 py-1.5 text-center font-lab text-[11px] text-neutral-400 line-through"
+                      className="whitespace-nowrap rounded-[8px] bg-mist-100 px-2 py-2 text-center font-lab text-[11px] text-neutral-400 line-through"
                     >
-                      {slot.slotKey}
+                      {rangeLabel}
                     </span>
-                  ),
-                )}
+                  );
+                })}
               </div>
             </div>
 

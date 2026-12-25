@@ -61,25 +61,52 @@ export async function processPaymentWebhookEvent(
     };
     await repos.billing.saveInvoice(updatedInvoice);
 
-    // Booking confirmation path (atomic overlap check + hold release)
+    // Booking confirmation path (atomic overlap check + hold release across single OR multi-date bookings)
     if (updatedInvoice.type === 'booking') {
       const booking = await repos.bookings.findById(updatedInvoice.referenceId);
       if (booking) {
-        const confirmResult = await repos.bookings.confirmAtomically({
-          booking: { ...booking, invoiceId: updatedInvoice.id },
-          holdId: booking.holdId,
-        });
+        const userBookings = await repos.bookings.listByUser(booking.userId);
+        const linkedBookingsMap = new Map([[booking.id, booking]]);
+        for (const sibling of userBookings) {
+          if (sibling.invoiceId === updatedInvoice.id) {
+            linkedBookingsMap.set(sibling.id, sibling);
+          }
+        }
+        const linkedBookings = [...linkedBookingsMap.values()].sort((a, b) =>
+          a.dateWib !== b.dateWib
+            ? a.dateWib.localeCompare(b.dateWib)
+            : a.startMinute - b.startMinute,
+        );
+
+        const confirmedList = [];
+        for (let i = 0; i < linkedBookings.length; i += 1) {
+          const item = linkedBookings[i];
+          const hasLaterWithSameHold = linkedBookings
+            .slice(i + 1)
+            .some((later) => later.holdId && later.holdId === item.holdId);
+          const confirmResult = await repos.bookings.confirmAtomically({
+            booking: { ...item, invoiceId: updatedInvoice.id },
+            holdId: hasLaterWithSameHold ? null : item.holdId,
+          });
+          if (confirmResult.confirmed && confirmResult.booking) {
+            confirmedList.push(confirmResult.booking);
+          }
+        }
 
         const room = await repos.rooms.findById(booking.roomId);
         const location = await repos.locations.findById(booking.locationId);
 
-        if (confirmResult.confirmed && confirmResult.booking) {
+        if (confirmedList.length > 0) {
+          const scheduleSummary = confirmedList
+            .map((b) => `${b.dateWib} ${formatTimeRangeWib(b.startMinute, b.endMinute)}`)
+            .join(', ');
+
           await repos.notifications.add({
             id: `notif-${crypto.randomUUID().slice(0, 8)}`,
             userId: booking.userId,
             type: 'booking',
             title: `Booking confirmed: ${room?.name ?? booking.roomId}`,
-            body: `${booking.dateWib} · ${formatTimeRangeWib(booking.startMinute, booking.endMinute)} (${updatedInvoice.invoiceNumber})`,
+            body: `${scheduleSummary} (${updatedInvoice.invoiceNumber})`,
             href: '/portal/bookings',
             read: false,
             createdAt: nowIso,
@@ -95,7 +122,7 @@ export async function processPaymentWebhookEvent(
               `Hi ${booking.bookerName},`,
               `Your payment of ${formatIDR(updatedInvoice.totalIdr)} via ${updatedInvoice.paymentChannel} succeeded.`,
               `Room: ${room?.name ?? booking.roomId} (${room?.code ?? ''}) at ${location?.name ?? 'Central Jakarta'}`,
-              `Schedule: ${booking.dateWib} · ${formatTimeRangeWib(booking.startMinute, booking.endMinute)}`,
+              `Schedule: ${scheduleSummary}`,
               `Invoice: ${updatedInvoice.invoiceNumber}`,
             ],
             ctaLabel: 'View Booking Confirmation',
@@ -250,14 +277,27 @@ export async function processPaymentWebhookEvent(
       if (invoice.type === 'booking') {
         const booking = await repos.bookings.findById(invoice.referenceId);
         if (booking) {
-          if (booking.holdId) {
-            await repos.holds.releaseHold(booking.holdId);
+          const userBookings = await repos.bookings.listByUser(booking.userId);
+          const linked = new Map([[booking.id, booking]]);
+          for (const sibling of userBookings) {
+            if (sibling.invoiceId === invoice.id) {
+              linked.set(sibling.id, sibling);
+            }
           }
-          await repos.bookings.save({
-            ...booking,
-            status: 'expired',
-            updatedAt: nowIso,
-          });
+          const holdIds = new Set<string>();
+          for (const b of linked.values()) {
+            if (b.holdId) holdIds.add(b.holdId);
+          }
+          await Promise.all([
+            ...[...holdIds].map((id) => repos.holds.releaseHold(id)),
+            ...[...linked.values()].map((b) =>
+              repos.bookings.save({
+                ...b,
+                status: 'expired',
+                updatedAt: nowIso,
+              }),
+            ),
+          ]);
         }
       }
     }

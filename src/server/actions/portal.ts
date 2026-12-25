@@ -255,7 +255,7 @@ export async function rescheduleBookingAction(params: {
   });
 
   const requiredMinutes: number[] = [];
-  for (let m = params.newStartMinute; m < newEndMinute; m += 30) {
+  for (let m = params.newStartMinute; m < newEndMinute; m += 60) {
     requiredMinutes.push(m);
   }
   const check = validateContiguousSelection(requiredMinutes, avail);

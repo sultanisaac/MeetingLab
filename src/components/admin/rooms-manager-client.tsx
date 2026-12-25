@@ -19,30 +19,18 @@ import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/components/ui/toast';
 
 const MAINTENANCE_SLOTS = [
-  '08:00',
-  '08:30',
-  '09:00',
-  '09:30',
-  '10:00',
-  '10:30',
-  '11:00',
-  '11:30',
-  '12:00',
-  '12:30',
-  '13:00',
-  '13:30',
-  '14:00',
-  '14:30',
-  '15:00',
-  '15:30',
-  '16:00',
-  '16:30',
-  '17:00',
-  '17:30',
-  '18:00',
-  '18:30',
-  '19:00',
-  '19:30',
+  { key: '08:00', label: '08:00 - 09:00' },
+  { key: '09:00', label: '09:00 - 10:00' },
+  { key: '10:00', label: '10:00 - 11:00' },
+  { key: '11:00', label: '11:00 - 12:00' },
+  { key: '12:00', label: '12:00 - 13:00' },
+  { key: '13:00', label: '13:00 - 14:00' },
+  { key: '14:00', label: '14:00 - 15:00' },
+  { key: '15:00', label: '15:00 - 16:00' },
+  { key: '16:00', label: '16:00 - 17:00' },
+  { key: '17:00', label: '17:00 - 18:00' },
+  { key: '18:00', label: '18:00 - 19:00' },
+  { key: '19:00', label: '19:00 - 20:00' },
 ];
 
 export function RoomsManagerClient({
@@ -466,7 +454,7 @@ export function RoomsManagerClient({
           </span>
         </div>
         <h2 className="mt-1 text-base font-bold text-navy-900">
-          Block specific 30-min WIB slots for AV service or deep cleaning
+          Block specific 1-hour WIB slots for AV service or deep cleaning
         </h2>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -496,21 +484,21 @@ export function RoomsManagerClient({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-8">
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
           {MAINTENANCE_SLOTS.map((slot) => {
-            const active = blockedSlots.includes(slot);
+            const active = blockedSlots.includes(slot.key);
             return (
               <button
-                key={slot}
+                key={slot.key}
                 type="button"
-                onClick={() => toggleSlot(slot)}
-                className={`rounded-[8px] border py-2 font-lab text-xs font-bold transition-colors cursor-pointer ${
+                onClick={() => toggleSlot(slot.key)}
+                className={`whitespace-nowrap rounded-[9px] border px-2 py-2.5 font-lab text-xs font-bold transition-colors cursor-pointer ${
                   active
                     ? 'border-danger bg-danger text-neutral-0'
                     : 'border-neutral-200 bg-cloud-50 text-navy-900 hover:bg-mist-100'
                 }`}
               >
-                {slot}
+                {slot.label}
               </button>
             );
           })}

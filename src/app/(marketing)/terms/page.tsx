@@ -26,7 +26,7 @@ export default function TermsPage() {
           </p>
           <p>
             <strong className="text-navy-900">2. Room Reservations & Cancellations:</strong> In
-            production deployments, rooms are booked in 30-minute WIB increments with a 1-hour
+            production deployments, rooms are booked in 1-hour WIB blocks with a 1-hour
             minimum. Checkout holds lock selected slots for 10 minutes. Cancellations made at least
             24 hours prior to meeting start are refunded or restored to monthly plan quota.
           </p>

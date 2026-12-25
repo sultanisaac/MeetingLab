@@ -15,9 +15,9 @@ export const YEARLY_BILLING_MONTHS = 10;
 /** Booking schedule bounds in minutes from midnight (WIB) */
 export const BUSINESS_OPEN_MINUTE = 8 * 60; // 08:00 WIB
 export const BUSINESS_CLOSE_MINUTE = 20 * 60; // 20:00 WIB
-export const SLOT_GRANULARITY_MINUTES = 30;
+export const SLOT_GRANULARITY_MINUTES = 60; // 1-hour blocks
 export const MIN_BOOKING_MINUTES = 60; // 1 hour minimum
-export const MAX_BOOKING_DAYS_AHEAD = 30;
+export const MAX_BOOKING_DAYS_AHEAD = 365; // 12 months ahead
 
 /** Hold duration in seconds (10 minutes) */
 export const SLOT_HOLD_TTL_SECONDS = 600;

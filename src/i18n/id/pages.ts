@@ -118,7 +118,7 @@ export const pagesCopyId = {
     manageAdmin: 'Kelola ruangan di Admin',
     title: 'Booking ruang meeting per jam dalam WIB',
     subtitle:
-      'Fleksibel per 30 menit, minimal 1 jam, pembayaran instan via Xendit, dan otomatis hemat 20% bagi member Virtual Office.',
+      'Blok 1 jam (WIB), minimal 1 jam, pembayaran instan via Xendit, dan otomatis hemat 20% bagi member Virtual Office.',
   },
   pricing: {
     badge: 'HARGA IDR TRANSPARAN · TANPA BIAYA TERSEMBUNYI',

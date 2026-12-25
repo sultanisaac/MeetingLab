@@ -14,6 +14,7 @@ import {
   RotateCcw,
   Trash2,
 } from 'lucide-react';
+import { MAX_BOOKING_DAYS_AHEAD } from '@/domain/constants';
 import {
   addDaysToDateWib,
   formatDateWibReadable,
@@ -22,6 +23,7 @@ import {
   formatTimeRangeWib,
   minutesToTime,
 } from '@/domain/format';
+import { BookingMonthCalendar } from '@/components/booking/booking-month-calendar';
 import type { Booking, Location, Room } from '@/domain/schemas';
 import { cancelBookingAction, rescheduleBookingAction } from '@/server/actions/portal';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -34,7 +36,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { FieldLabel, Input, SelectNative } from '@/components/ui/input';
+import { FieldLabel, SelectNative } from '@/components/ui/input';
 import { EmptyState } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 
@@ -114,7 +116,7 @@ export function PortalBookingsClient({
         <EmptyState
           icon={<CalendarDays className="h-5 w-5" />}
           title="No bookings in this view"
-          description="Book any Central Jakarta meeting room in 30-minute WIB slots using your included quota or member rate."
+          description="Book any Central Jakarta meeting room in 1-hour WIB blocks using your included quota or member rate."
           action={
             <Button asChild size="sm">
               <Link href="/book">
@@ -264,7 +266,11 @@ export function PortalBookingsClient({
     );
   };
 
-  const startOptions = Array.from({ length: 22 }, (_, i) => 8 * 60 + i * 30);
+  const maxBookingDateWib = addDaysToDateWib(todayWib, MAX_BOOKING_DAYS_AHEAD - 1);
+  const rescheduleDuration = rescheduleTarget?.durationMinutes ?? 60;
+  const startOptions = Array.from({ length: 12 }, (_, i) => 8 * 60 + i * 60).filter(
+    (m) => m + rescheduleDuration <= 20 * 60,
+  );
 
   return (
     <div className="space-y-6">
@@ -325,28 +331,30 @@ export function PortalBookingsClient({
         open={Boolean(rescheduleTarget)}
         onOpenChange={(open) => !open && setRescheduleTarget(null)}
       >
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Reschedule booking</DialogTitle>
             <DialogDescription>
-              Pick a new WIB date and start time for {rescheduleTarget?.title} (
+              Pick a new WIB date and hourly window for {rescheduleTarget?.title} (
               {rescheduleTarget ? formatHours(rescheduleTarget.durationMinutes / 60) : ''}).
               Availability is checked live before saving.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
             <div>
-              <FieldLabel htmlFor="resched-date">New date (WIB)</FieldLabel>
-              <Input
-                id="resched-date"
-                type="date"
-                min={todayWib}
-                value={newDate}
-                onChange={(e) => setNewDate(e.target.value)}
-              />
+              <FieldLabel>New date (WIB)</FieldLabel>
+              <div className="mt-1.5">
+                <BookingMonthCalendar
+                  selectedDateWib={newDate}
+                  todayWib={todayWib}
+                  minDateWib={todayWib}
+                  maxDateWib={maxBookingDateWib}
+                  onSelectDate={setNewDate}
+                />
+              </div>
             </div>
             <div>
-              <FieldLabel htmlFor="resched-start">New start time (WIB)</FieldLabel>
+              <FieldLabel htmlFor="resched-start">New time window (WIB)</FieldLabel>
               <SelectNative
                 id="resched-start"
                 value={newStartMinute}
@@ -354,7 +362,7 @@ export function PortalBookingsClient({
               >
                 {startOptions.map((m) => (
                   <option key={m} value={m}>
-                    {minutesToTime(m)} WIB
+                    {minutesToTime(m)} - {minutesToTime(m + rescheduleDuration)} WIB
                   </option>
                 ))}
               </SelectNative>

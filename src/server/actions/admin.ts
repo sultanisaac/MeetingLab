@@ -710,7 +710,7 @@ export async function adminGenerateWeekBookingsAction(): Promise<AdminActionResu
 
     const startHour = 9 + (attempt % 7); // 09:00..15:00
     const startMinute = startHour * 60;
-    const endMinute = startMinute + (attempt % 2 === 0 ? 120 : 90);
+    const endMinute = startMinute + (attempt % 2 === 0 ? 120 : 60);
 
     const existing = await repos.bookings.listByRoomAndDate(room.id, dateWib);
     const conflict = existing.some(

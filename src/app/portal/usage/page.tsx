@@ -96,7 +96,7 @@ export default async function PortalUsagePage() {
           <p className="mt-2 font-lab text-2xl font-extrabold text-signal-500">
             {formatHours(summary.remainingQuotaHours)}
           </p>
-          <p className="mt-1 text-xs text-neutral-300">Applies at checkout in 0.5h steps</p>
+          <p className="mt-1 text-xs text-neutral-300">Applies at checkout in 1-hour increments</p>
         </div>
         <div className="rounded-[20px] border border-neutral-200 bg-neutral-0 p-5">
           <p className="font-lab text-xs uppercase text-slate-500">Overage Hours</p>

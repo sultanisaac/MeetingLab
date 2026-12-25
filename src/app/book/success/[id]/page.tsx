@@ -46,11 +46,30 @@ export default async function BookingSuccessPage({
   const booking = await repos.bookings.findById(id);
   if (!booking) notFound();
 
-  const [room, location, invoice] = await Promise.all([
+  const [room, location, invoice, userBookings] = await Promise.all([
     repos.rooms.findById(booking.roomId),
     repos.locations.findById(booking.locationId),
     booking.invoiceId ? repos.billing.findInvoiceById(booking.invoiceId) : Promise.resolve(null),
+    repos.bookings.listByUser(booking.userId),
   ]);
+
+  const linkedBookingsMap = new Map([[booking.id, booking]]);
+  if (booking.invoiceId) {
+    for (const sibling of userBookings) {
+      if (sibling.invoiceId === booking.invoiceId) {
+        linkedBookingsMap.set(sibling.id, sibling);
+      }
+    }
+  }
+  const linkedBookings = [...linkedBookingsMap.values()].sort((a, b) =>
+    a.dateWib !== b.dateWib
+      ? a.dateWib.localeCompare(b.dateWib)
+      : a.startMinute - b.startMinute,
+  );
+  const totalDurationHours =
+    linkedBookings.reduce((sum, b) => sum + b.durationMinutes, 0) / 60;
+  const totalQuotaApplied = linkedBookings.reduce((sum, b) => sum + b.quotaHoursApplied, 0);
+  const displayTotalIdr = invoice?.totalIdr ?? linkedBookings.reduce((sum, b) => sum + b.totalIdr, 0);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -92,13 +111,21 @@ export default async function BookingSuccessPage({
 
                 <div>
                   <p className="font-lab text-[11px] uppercase text-slate-500">Date & Time (WIB)</p>
-                  <p className="mt-1 font-lab font-bold text-navy-900">
-                    {formatDateWibReadable(booking.dateWib)}
-                  </p>
-                  <p className="mt-0.5 inline-flex items-center gap-1 font-lab text-xs text-steel-600">
-                    <Clock className="h-3.5 w-3.5" />
-                    {formatTimeRangeWib(booking.startMinute, booking.endMinute)} (
-                    {formatHours(booking.durationMinutes / 60)})
+                  <div className="mt-1 space-y-1">
+                    {linkedBookings.map((item) => (
+                      <div key={item.id}>
+                        <p className="font-lab text-xs font-bold text-navy-900">
+                          {formatDateWibReadable(item.dateWib)}
+                        </p>
+                        <p className="inline-flex items-center gap-1 font-lab text-xs text-steel-600">
+                          <Clock className="h-3.5 w-3.5 shrink-0" />
+                          {formatTimeRangeWib(item.startMinute, item.endMinute)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-1 font-lab text-[11px] font-semibold text-slate-500">
+                    Total: {formatHours(totalDurationHours)}
                   </p>
                 </div>
 
@@ -114,7 +141,7 @@ export default async function BookingSuccessPage({
                   <p className="font-lab text-[11px] uppercase text-slate-500">Payment</p>
                   <div className="mt-1 flex items-center gap-2">
                     <span className="font-lab font-extrabold text-navy-900">
-                      {formatIDR(booking.totalIdr)}
+                      {formatIDR(displayTotalIdr)}
                     </span>
                     <Badge variant="success">Paid</Badge>
                   </div>
@@ -125,9 +152,9 @@ export default async function BookingSuccessPage({
                 </div>
               </div>
 
-              {booking.quotaHoursApplied > 0 ? (
+              {totalQuotaApplied > 0 ? (
                 <p className="mt-4 rounded-[12px] border border-success/30 bg-success/10 px-4 py-2.5 text-xs font-medium text-success">
-                  {formatHours(booking.quotaHoursApplied)} deducted from your monthly Virtual Office
+                  {formatHours(totalQuotaApplied)} deducted from your monthly Virtual Office
                   meeting quota.
                 </p>
               ) : null}

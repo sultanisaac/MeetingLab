@@ -11,7 +11,7 @@ export type SlotStatus = 'available' | 'booked' | 'held' | 'blocked' | 'past';
 export interface DailySlotCell {
   /** Start minute from midnight WIB, e.g. 480 for 08:00 */
   startMinute: number;
-  /** End minute from midnight WIB, e.g. 510 for 08:30 */
+  /** End minute from midnight WIB, e.g. 540 for 09:00 */
   endMinute: number;
   /** "HH:mm" label, e.g. "08:00" */
   slotKey: string;
@@ -31,8 +31,8 @@ export interface ActiveHoldSlot {
 }
 
 /**
- * Generates all 30-minute slot keys between BUSINESS_OPEN_MINUTE (08:00) and BUSINESS_CLOSE_MINUTE (20:00).
- * That yields 24 slots: 08:00, 08:30, ..., 19:30.
+ * Generates all 1-hour slot keys between BUSINESS_OPEN_MINUTE (08:00) and BUSINESS_CLOSE_MINUTE (20:00).
+ * That yields 12 slots: 08:00, 09:00, ..., 19:00.
  */
 export function getAllDailySlotMinutes(): number[] {
   const slots: number[] = [];
@@ -46,7 +46,7 @@ export function getAllDailySlotMinutes(): number[] {
   return slots;
 }
 
-/** Returns the exact list of 30-min slot keys covered by [startMinute, endMinute) */
+/** Returns the exact list of 1-hour slot keys covered by [startMinute, endMinute) */
 export function rangeToSlotKeys(startMinute: number, endMinute: number): string[] {
   const keys: string[] = [];
   for (let m = startMinute; m < endMinute; m += SLOT_GRANULARITY_MINUTES) {
@@ -56,7 +56,7 @@ export function rangeToSlotKeys(startMinute: number, endMinute: number): string[
 }
 
 /**
- * Computes the availability state for every 30-minute slot of a given room on a given WIB date.
+ * Computes the availability state for every 1-hour slot of a given room on a given WIB date.
  */
 export function computeDailyAvailability(params: {
   dateWib: string;
@@ -116,6 +116,13 @@ export function computeDailyAvailability(params: {
   });
 }
 
+export interface SelectedTimeBlock {
+  startMinute: number;
+  endMinute: number;
+  durationMinutes: number;
+  slotKeys: string[];
+}
+
 export interface SelectionValidationResult {
   valid: boolean;
   reason?: string;
@@ -123,10 +130,111 @@ export interface SelectionValidationResult {
   endMinute?: number;
   durationMinutes?: number;
   slotKeys?: string[];
+  blocks?: SelectedTimeBlock[];
 }
 
 /**
- * Validates that a set of selected 30-min start minutes forms a contiguous,
+ * Groups sorted 1-hour start minutes into clean contiguous time blocks.
+ * Examples:
+ *  - [480] -> [{ 08:00–09:00 }] (1 hour)
+ *  - [480, 540] -> [{ 08:00–10:00 }] (2 nearest/adjacent hours)
+ *  - [480, 840] -> [{ 08:00–09:00 }, { 14:00–15:00 }] (2 different hours on the same day)
+ */
+export function groupSelectedSlotsToRanges(selectedStartMinutes: number[]): SelectedTimeBlock[] {
+  const sorted = [...new Set(selectedStartMinutes)].sort((a, b) => a - b);
+  if (sorted.length === 0) return [];
+
+  const blocks: SelectedTimeBlock[] = [];
+  let blockStart = sorted[0];
+  let prev = sorted[0];
+  let keys: string[] = [minutesToTime(sorted[0])];
+
+  for (let i = 1; i < sorted.length; i += 1) {
+    const cur = sorted[i];
+    if (cur - prev === SLOT_GRANULARITY_MINUTES) {
+      prev = cur;
+      keys.push(minutesToTime(cur));
+    } else {
+      const endMinute = prev + SLOT_GRANULARITY_MINUTES;
+      blocks.push({
+        startMinute: blockStart,
+        endMinute,
+        durationMinutes: endMinute - blockStart,
+        slotKeys: keys,
+      });
+      blockStart = cur;
+      prev = cur;
+      keys = [minutesToTime(cur)];
+    }
+  }
+
+  const finalEnd = prev + SLOT_GRANULARITY_MINUTES;
+  blocks.push({
+    startMinute: blockStart,
+    endMinute: finalEnd,
+    durationMinutes: finalEnd - blockStart,
+    slotKeys: keys,
+  });
+
+  return blocks;
+}
+
+/**
+ * Formats one or more selected blocks into a compact WIB schedule string,
+ * e.g. "08:00 - 10:00 WIB" or "09:00 - 10:00 & 14:00 - 15:00 WIB".
+ */
+export function formatSelectedBlocksWib(blocks: SelectedTimeBlock[]): string {
+  if (blocks.length === 0) return '';
+  return `${blocks.map((b) => `${minutesToTime(b.startMinute)} - ${minutesToTime(b.endMinute)}`).join(', ')} WIB`;
+}
+
+/**
+ * Validates one or more selected 1-hour WIB blocks (minimum 1 hour total).
+ * Supports BOTH nearest/adjacent hours (e.g. 08:00-09:00 + 09:00-10:00) AND
+ * separate hours on the same day (e.g. 09:00-10:00 + 14:00-15:00).
+ */
+export function validateSlotSelection(
+  selectedStartMinutes: number[],
+  availability: DailySlotCell[],
+): SelectionValidationResult {
+  if (selectedStartMinutes.length === 0) {
+    return { valid: false, reason: 'Select at least 1 hour (one hourly slot).' };
+  }
+
+  const sorted = [...new Set(selectedStartMinutes)].sort((a, b) => a - b);
+  const slotLookup = new Map(availability.map((s) => [s.startMinute, s]));
+
+  for (const m of sorted) {
+    if (m < BUSINESS_OPEN_MINUTE || m + SLOT_GRANULARITY_MINUTES > BUSINESS_CLOSE_MINUTE) {
+      return { valid: false, reason: 'Selected time must be within 08:00–20:00 WIB.' };
+    }
+    const cell = slotLookup.get(m);
+    if (!cell || cell.status !== 'available') {
+      return {
+        valid: false,
+        reason: `Slot ${minutesToTime(m)} - ${minutesToTime(m + SLOT_GRANULARITY_MINUTES)} WIB is no longer available.`,
+      };
+    }
+  }
+
+  const blocks = groupSelectedSlotsToRanges(sorted);
+  const durationMinutes = sorted.length * SLOT_GRANULARITY_MINUTES;
+  if (durationMinutes < MIN_BOOKING_MINUTES) {
+    return { valid: false, reason: 'Minimum booking duration is 1 hour.' };
+  }
+
+  return {
+    valid: true,
+    startMinute: blocks[0].startMinute,
+    endMinute: blocks[blocks.length - 1].endMinute,
+    durationMinutes,
+    slotKeys: sorted.map(minutesToTime),
+    blocks,
+  };
+}
+
+/**
+ * Validates that a set of selected 1-hour start minutes forms a contiguous,
  * bookable block of at least 1 hour (60 minutes) within business hours.
  */
 export function validateContiguousSelection(
@@ -134,7 +242,7 @@ export function validateContiguousSelection(
   availability: DailySlotCell[],
 ): SelectionValidationResult {
   if (selectedStartMinutes.length === 0) {
-    return { valid: false, reason: 'Select at least 1 hour (two 30-minute slots).' };
+    return { valid: false, reason: 'Select at least 1 hour (one hourly slot).' };
   }
 
   const sorted = [...new Set(selectedStartMinutes)].sort((a, b) => a - b);
@@ -180,31 +288,22 @@ export function validateContiguousSelection(
 
 /** Finds the next available 1-hour window label for a room today, e.g. "14:00–15:00 WIB" */
 export function findNextAvailableHourLabel(availability: DailySlotCell[]): string | null {
-  for (let i = 0; i < availability.length - 1; i += 1) {
-    const first = availability[i];
-    const second = availability[i + 1];
-    if (
-      first.status === 'available' &&
-      second.status === 'available' &&
-      second.startMinute - first.startMinute === SLOT_GRANULARITY_MINUTES
-    ) {
-      return `${minutesToTime(first.startMinute)}–${minutesToTime(second.endMinute)} WIB`;
+  for (const slot of availability) {
+    if (slot.status === 'available' && slot.endMinute - slot.startMinute >= MIN_BOOKING_MINUTES) {
+      return `${minutesToTime(slot.startMinute)}–${minutesToTime(slot.endMinute)} WIB`;
     }
   }
   return null;
 }
 
-/** Checks if a room is bookable right now (next upcoming 1-hour slot within 60 mins) */
+/** Checks if a room is bookable right now (next upcoming 1-hour slot within 90 mins) */
 export function isRoomAvailableNow(availability: DailySlotCell[], now: Date = new Date()): boolean {
   const { minuteOfDay } = getJakartaNowParts(now);
-  for (let i = 0; i < availability.length - 1; i += 1) {
-    const first = availability[i];
-    const second = availability[i + 1];
+  for (const slot of availability) {
     if (
-      first.status === 'available' &&
-      second.status === 'available' &&
-      first.startMinute >= minuteOfDay &&
-      first.startMinute <= minuteOfDay + 90
+      slot.status === 'available' &&
+      slot.startMinute >= minuteOfDay &&
+      slot.startMinute <= minuteOfDay + 90
     ) {
       return true;
     }

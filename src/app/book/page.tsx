@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { MAX_BOOKING_DAYS_AHEAD } from '@/domain/constants';
 import { addDaysToDateWib, getJakartaNowParts } from '@/domain/format';
 import { calculateMonthlyQuotaSummary } from '@/domain/quota';
 import { getCurrentAuth } from '@/server/auth/session';
@@ -12,7 +13,7 @@ import { BookingWizard, type BookingTenantContext } from '@/components/booking/b
 export const metadata: Metadata = {
   title: 'Book a Meeting Room (WIB)',
   description:
-    'Reserve Central Jakarta meeting rooms in 30-minute WIB slots with live availability, 10-minute checkout holds, quota credits, and Xendit checkout.',
+    'Reserve Central Jakarta meeting rooms in 1-hour WIB blocks with live availability, 10-minute checkout holds, quota credits, and Xendit checkout.',
 };
 
 export const dynamic = 'force-dynamic';
@@ -47,8 +48,12 @@ export default async function BookPage({
       ? addDaysToDateWib(nowParts.dateWib, 1)
       : nowParts.dateWib;
 
+  const maxBookingDate = addDaysToDateWib(nowParts.dateWib, MAX_BOOKING_DAYS_AHEAD - 1);
   const initialDateWib =
-    query.date && /^\d{4}-\d{2}-\d{2}$/.test(query.date) && query.date >= nowParts.dateWib
+    query.date &&
+    /^\d{4}-\d{2}-\d{2}$/.test(query.date) &&
+    query.date >= nowParts.dateWib &&
+    query.date <= maxBookingDate
       ? query.date
       : defaultDate;
 
