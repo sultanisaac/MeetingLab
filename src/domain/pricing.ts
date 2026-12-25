@@ -93,9 +93,8 @@ export function calculateRoomBookingPrice(
     Math.max(0, input.availableQuotaHours ?? 0),
   );
   const requestedQuota = Math.max(0, input.requestedQuotaHours ?? 0);
-  // Snap quota usage to 0.5h increments
-  const quotaHoursApplied =
-    Math.floor(Math.min(requestedQuota, maxQuotaApplicable) * 2) / 2;
+  // Snap quota usage to whole 1-hour increments
+  const quotaHoursApplied = Math.floor(Math.min(requestedQuota, maxQuotaApplicable));
 
   const quotaDiscountIdr = Math.round(quotaHoursApplied * effectiveHourlyRateIdr);
   const roomChargeableIdr = Math.max(0, roomAfterMemberDiscountIdr - quotaDiscountIdr);

@@ -1250,11 +1250,11 @@ export function generateSeedDataset(referenceNow: Date = new Date()): SeedDatase
       company: demoCompany,
       user: demoUser,
       dateWib: safeSameMonthPast(2),
-      startMinute: 13 * 60 + 30,
-      endMinute: 15 * 60, // 1.5h
+      startMinute: 13 * 60,
+      endMinute: 15 * 60, // 2.0h
       title: 'Product Roadmap & UX Critique',
       attendees: 4,
-      quotaHoursApplied: 1.5,
+      quotaHoursApplied: 2,
       status: 'completed',
     }),
     makeBooking({
@@ -1264,7 +1264,7 @@ export function generateSeedDataset(referenceNow: Date = new Date()): SeedDatase
       user: demoUser,
       dateWib: safeSameMonthFuture(2),
       startMinute: 14 * 60,
-      endMinute: 15 * 60, // 1.0h -> total quota applied this month = 4.5h (3.5h left!)
+      endMinute: 15 * 60, // 1.0h -> total quota applied this month = 5h (3h left!)
       title: 'Series A Investor Deck Dry Run',
       attendees: 6,
       quotaHoursApplied: 1,
@@ -1308,17 +1308,17 @@ export function generateSeedDataset(referenceNow: Date = new Date()): SeedDatase
     status: Booking['status'];
   }> = [
     { roomIdx: 0, companyIdx: 7, startH: 9, durH: 1, title: 'Engineering 1:1', status: 'checked_in' },
-    { roomIdx: 1, companyIdx: 12, startH: 10, durH: 1.5, title: 'Brand Campaign Sprint', status: 'checked_in' },
+    { roomIdx: 1, companyIdx: 12, startH: 10, durH: 2, title: 'Brand Campaign Sprint', status: 'checked_in' },
     { roomIdx: 2, companyIdx: 2, startH: 10, durH: 2, title: 'Logistics Partner Board Sync', status: 'checked_in' },
     { roomIdx: 2, companyIdx: 13, startH: 14, durH: 2, title: 'Annual Tax Audit Briefing', status: 'confirmed' },
     { roomIdx: 3, companyIdx: 19, startH: 13, durH: 2, title: 'EdTech Investor Pitch', status: 'confirmed' },
-    { roomIdx: 4, companyIdx: 24, startH: 11, durH: 1.5, title: 'IoT Client Demo', status: 'checked_in' },
+    { roomIdx: 4, companyIdx: 24, startH: 11, durH: 1, title: 'IoT Client Demo', status: 'checked_in' },
     { roomIdx: 6, companyIdx: 3, startH: 10, durH: 2, title: 'Architectural Concept Review', status: 'checked_in' },
     { roomIdx: 7, companyIdx: 6, startH: 11, durH: 2, title: 'M&A Term Sheet Negotiation', status: 'confirmed' },
-    { roomIdx: 7, companyIdx: 4, startH: 15, durH: 1.5, title: 'Clinical Lab Partner Sync', status: 'confirmed' },
+    { roomIdx: 7, companyIdx: 4, startH: 15, durH: 2, title: 'Clinical Lab Partner Sync', status: 'confirmed' },
     { roomIdx: 8, companyIdx: 14, startH: 13, durH: 2, title: 'AgriTech Distribution Summit', status: 'confirmed' },
-    { roomIdx: 11, companyIdx: 5, startH: 10, durH: 1.5, title: 'ESG Reporting Workshop', status: 'checked_in' },
-    { roomIdx: 12, companyIdx: 1, startH: 9.5, durH: 2, title: 'Fintech Compliance Committee', status: 'checked_in' },
+    { roomIdx: 11, companyIdx: 5, startH: 10, durH: 1, title: 'ESG Reporting Workshop', status: 'checked_in' },
+    { roomIdx: 12, companyIdx: 1, startH: 9, durH: 2, title: 'Fintech Compliance Committee', status: 'checked_in' },
     { roomIdx: 12, companyIdx: 9, startH: 14, durH: 2, title: 'LP Quarterly Portfolio Review', status: 'confirmed' },
     { roomIdx: 13, companyIdx: 16, startH: 13, durH: 3, title: 'EV Fleet Partner Launch', status: 'confirmed' },
   ];
@@ -1350,19 +1350,16 @@ export function generateSeedDataset(referenceNow: Date = new Date()): SeedDatase
   // Generate ~185 more bookings across past 30 days & next 28 days (total ~204 bookings)
   const peakStartMinutes = [
     9 * 60,
-    9 * 60 + 30,
     10 * 60,
     10 * 60,
-    10 * 60 + 30,
     11 * 60,
     13 * 60,
-    13 * 60 + 30,
     14 * 60,
     14 * 60,
     15 * 60,
     16 * 60,
   ];
-  const durations = [60, 60, 90, 120, 120, 180];
+  const durations = [60, 60, 120, 120, 180];
 
   let attempts = 0;
   while (bookings.length < 204 && attempts < 900) {

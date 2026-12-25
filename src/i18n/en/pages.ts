@@ -118,7 +118,7 @@ export const pagesCopyEn = {
     manageAdmin: 'Manage rooms in Admin',
     title: 'Book meeting rooms by the hour in WIB',
     subtitle:
-      '30-minute granularity, 1-hour minimum, instant Xendit payment, and automatic 20% member savings for Virtual Office tenants.',
+      '1-hour WIB blocks, 1-hour minimum, instant Xendit payment, and automatic 20% member savings for Virtual Office tenants.',
   },
   pricing: {
     badge: 'TRANSPARENT IDR PRICING · NO HIDDEN FEES',

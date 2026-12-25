@@ -26,7 +26,7 @@ export const marketingCopy = {
       code: 'LAB-02',
       title: 'Hourly Meeting Rooms',
       description:
-        'Book acoustic Focus Pods, 8-seat Boardrooms, Pitch Theaters, or our 40-seat Event Lab in 30-minute WIB increments—with 20% member discounts and monthly included hours.',
+        'Book acoustic Focus Pods, 8-seat Boardrooms, Pitch Theaters, or our 40-seat Event Lab in 1-hour WIB blocks—with 20% member discounts and monthly included hours.',
       href: '/rooms',
       cta: 'Browse 14 rooms',
     },
@@ -50,7 +50,7 @@ export const marketingCopy = {
     {
       step: '02',
       code: 'BOOK',
-      title: 'Lock rooms in 30-min WIB slots',
+      title: 'Lock rooms in 1-hour WIB blocks',
       description:
         'See live availability across Menteng, Kebon Sirih, and Thamrin. Select contiguous hours, apply your included monthly quota, and add coffee or AV kits.',
     },
@@ -102,7 +102,7 @@ export const marketingCopy = {
     },
     {
       q: 'How do included meeting room hours and the 20% member rate work?',
-      a: 'Every Virtual Office tier includes monthly meeting hours (2 h on Starter, 8 h on Business, 20 h on Enterprise Lab). At checkout you can toggle applying your remaining hours down to 30-minute granularity. Any hours beyond your quota are billed automatically at 20% off standard rates.',
+      a: 'Every Virtual Office tier includes monthly meeting hours (2 h on Starter, 8 h on Business, 20 h on Enterprise Lab). At checkout you can toggle applying your remaining hours in 1-hour increments. Any hours beyond your quota are billed automatically at 20% off standard rates.',
     },
     {
       q: 'What happens when a tax letter, bank token, or package arrives for my company?',
@@ -110,7 +110,7 @@ export const marketingCopy = {
     },
     {
       q: 'How are room holds and double-booking prevented during checkout?',
-      a: 'The moment you proceed to review & pay, MeetingLab locks every selected 30-minute slot atomically for 10 minutes with a live countdown timer. No other customer can book those slots while you complete QRIS or Virtual Account payment.',
+      a: 'The moment you proceed to review & pay, MeetingLab locks every selected 1-hour slot atomically for 10 minutes with a live countdown timer. No other customer can book those slots while you complete QRIS or Virtual Account payment.',
     },
     {
       q: 'Can I switch between Monthly and Yearly billing or upgrade later?',

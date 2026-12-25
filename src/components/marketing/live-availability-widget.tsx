@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Calendar, Clock, ArrowRight, Users, MapPin } from 'lucide-react';
-import { addDaysToDateWib, formatDateWibReadable, formatIDR } from '@/domain/format';
+import { addDaysToDateWib, formatDateWibReadable, formatIDR, minutesToTime } from '@/domain/format';
 import type { DailySlotCell } from '@/domain/availability';
 import type { Location, Room } from '@/domain/schemas';
 import { Button } from '@/components/ui/button';
@@ -143,32 +143,33 @@ export function LiveAvailabilityWidget({
             </span>
           </div>
           <Badge variant={availableCount > 0 ? 'signal' : 'neutral'}>
-            {availableCount / 2} h open on {selectedDate}
+            {availableCount} h open on {selectedDate}
           </Badge>
         </div>
       ) : null}
 
-      {/* 30-minute WIB Slot Grid */}
+      {/* 1-hour WIB Slot Grid */}
       <div className="mt-5">
         {loading ? (
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 md:grid-cols-8">
-            {Array.from({ length: 16 }).map((_, idx) => (
-              <Skeleton key={idx} className="h-11" />
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+            {Array.from({ length: 12 }).map((_, idx) => (
+              <Skeleton key={idx} className="h-12" />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 md:grid-cols-8">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
             {slots.map((slot) => {
               const isOpen = slot.status === 'available';
+              const rangeLabel = `${slot.slotKey} - ${minutesToTime(slot.endMinute)}`;
               if (isOpen) {
                 return (
                   <Link
                     key={slot.slotKey}
                     href={`/book?room=${selectedRoom.id}&date=${selectedDate}&start=${slot.slotKey}`}
-                    className="group flex flex-col items-center justify-center rounded-[8px] border border-neutral-200 bg-neutral-0 px-2 py-2.5 text-center transition-all hover:border-signal-500 hover:bg-signal-100"
+                    className="group flex flex-col items-center justify-center rounded-[10px] border border-neutral-200 bg-neutral-0 px-2.5 py-2.5 text-center transition-all hover:border-signal-500 hover:bg-signal-100"
                   >
-                    <span className="font-lab text-xs font-bold text-navy-900">
-                      {slot.slotKey}
+                    <span className="whitespace-nowrap font-lab text-xs font-bold text-navy-900">
+                      {rangeLabel}
                     </span>
                     <span className="mt-0.5 text-[10px] font-semibold text-success">
                       Open
@@ -180,10 +181,10 @@ export function LiveAvailabilityWidget({
                 <div
                   key={slot.slotKey}
                   aria-disabled="true"
-                  className="flex flex-col items-center justify-center rounded-[8px] border border-neutral-200/70 bg-mist-100/80 px-2 py-2.5 text-center opacity-70"
+                  className="flex flex-col items-center justify-center rounded-[10px] border border-neutral-200/70 bg-mist-100/80 px-2.5 py-2.5 text-center opacity-70"
                 >
-                  <span className="font-lab text-xs font-medium text-neutral-500">
-                    {slot.slotKey}
+                  <span className="whitespace-nowrap font-lab text-xs font-medium text-neutral-500">
+                    {rangeLabel}
                   </span>
                   <span className="mt-0.5 text-[10px] capitalize text-neutral-500">
                     {slot.status === 'held' ? 'Held' : slot.status}

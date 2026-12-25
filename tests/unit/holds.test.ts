@@ -6,12 +6,12 @@ describe('Slot Hold & Atomic Booking Confirmation', () => {
   it('prevents double-booking via exclusive SET NX slot holds and releases on cancel/confirm', async () => {
     const repos = createMemoryRepositories(true);
 
-    // User A acquires 14:00–16:00
+    // User A acquires 14:00–16:00 (two 1-hour blocks)
     const holdA = await repos.holds.acquireSlots({
       holdId: 'hold-a',
       roomId: 'room-kbs-03',
       dateWib: '2026-12-22',
-      slots: ['14:00', '14:30', '15:00', '15:30'],
+      slots: ['14:00', '15:00'],
       userId: 'user-a',
       ttlSeconds: 600,
     });
@@ -22,7 +22,7 @@ describe('Slot Hold & Atomic Booking Confirmation', () => {
       holdId: 'hold-b',
       roomId: 'room-kbs-03',
       dateWib: '2026-12-22',
-      slots: ['15:00', '15:30'],
+      slots: ['15:00'],
       userId: 'user-b',
       ttlSeconds: 600,
     });

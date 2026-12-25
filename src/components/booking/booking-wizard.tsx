@@ -12,14 +12,18 @@ import {
   Lock,
   MapPin,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Users,
+  X,
   AlertTriangle,
 } from 'lucide-react';
 import {
   type DailySlotCell,
-  validateContiguousSelection,
+  formatSelectedBlocksWib,
+  groupSelectedSlotsToRanges,
+  validateSlotSelection,
 } from '@/domain/availability';
 import { BOOKING_ADDONS, MAX_BOOKING_DAYS_AHEAD } from '@/domain/constants';
 import {
@@ -27,7 +31,6 @@ import {
   formatDateWibReadable,
   formatHours,
   formatIDR,
-  formatTimeRangeWib,
   minutesToTime,
   timeToMinutes,
 } from '@/domain/format';
@@ -45,6 +48,7 @@ import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/components/ui/toast';
 import { NumberRoll, SignalPulse, SlotLockCheck } from '@/components/motion/blueprint-signal';
+import { BookingMonthCalendar } from '@/components/booking/booking-month-calendar';
 
 export interface BookingTenantContext {
   userId: string;
@@ -95,8 +99,9 @@ export function BookingWizard({
 
   const [slots, setSlots] = React.useState<DailySlotCell[]>([]);
   const [loadingSlots, setLoadingSlots] = React.useState(true);
-  const [selectedMinutes, setSelectedMinutes] = React.useState<number[]>([]);
-  const [dragAnchor, setDragAnchor] = React.useState<number | null>(null);
+  // Multi-date cart: maps YYYY-MM-DD -> sorted array of selected 1-hour start minutes
+  const [selectedByDate, setSelectedByDate] = React.useState<Record<string, number[]>>({});
+  const [dragMode, setDragMode] = React.useState<'add' | 'remove' | null>(null);
 
   // Step 2: Details & Add-ons
   const [title, setTitle] = React.useState('Client Strategy Session');
@@ -109,7 +114,7 @@ export function BookingWizard({
   const [guestEmailsRaw, setGuestEmailsRaw] = React.useState('');
   const [selectedAddOns, setSelectedAddOns] = React.useState<string[]>([]);
   const [applyQuota, setApplyQuota] = React.useState<boolean>(
-    Boolean(tenant?.isMember && tenant.remainingQuotaHours >= 0.5),
+    Boolean(tenant?.isMember && tenant.remainingQuotaHours >= 1),
   );
   const [formError, setFormError] = React.useState<string | null>(
     paymentFailedBanner
@@ -117,8 +122,8 @@ export function BookingWizard({
       : null,
   );
 
-  // Step 3: Hold state + countdown
-  const [holdId, setHoldId] = React.useState<string | null>(null);
+  // Step 3: Hold state + countdown (supports holds across 1 or multiple dates)
+  const [holdIds, setHoldIds] = React.useState<string[]>([]);
   const [holdExpiresAt, setHoldExpiresAt] = React.useState<string | null>(null);
   const [remainingSeconds, setRemainingSeconds] = React.useState<number>(0);
   const [acquiringHold, setAcquiringHold] = React.useState(false);
@@ -133,21 +138,14 @@ export function BookingWizard({
   const selectedLocation =
     locations.find((l) => l.id === selectedRoom?.locationId) ?? locations[0];
 
-  // Next 30 WIB dates for horizontal mobile/desktop day scroller
-  const dateStrip = React.useMemo(() => {
-    return Array.from({ length: MAX_BOOKING_DAYS_AHEAD }, (_, i) => {
-      const d = addDaysToDateWib(todayWib, i);
-      const readable = formatDateWibReadable(d); // e.g. "Fri, 18 Dec 2026"
-      const [weekdayPart, rest] = readable.split(', ');
-      const [dayNum, monthName] = (rest ?? '').split(' ');
-      return {
-        dateWib: d,
-        weekday: i === 0 ? 'Today' : weekdayPart,
-        dayNum: dayNum ?? d.slice(-2),
-        monthName: monthName ?? '',
-      };
-    });
-  }, [todayWib]);
+  const maxBookingDateWib = React.useMemo(
+    () => addDaysToDateWib(todayWib, MAX_BOOKING_DAYS_AHEAD - 1),
+    [todayWib],
+  );
+  const openSlotsCount = React.useMemo(
+    () => slots.filter((s) => s.status === 'available').length,
+    [slots],
+  );
 
   // Fetch live WIB availability whenever roomId or dateWib changes
   const fetchAvailability = React.useCallback(
@@ -168,11 +166,10 @@ export function BookingWizard({
               const s1 = data.slots.find(
                 (s) => s.startMinute === startMin && s.status === 'available',
               );
-              const s2 = data.slots.find(
-                (s) => s.startMinute === startMin + 30 && s.status === 'available',
-              );
-              if (s1 && s2) {
-                setSelectedMinutes((prev) => (prev.length === 0 ? [startMin, startMin + 30] : prev));
+              if (s1) {
+                setSelectedByDate((prev) =>
+                  Object.keys(prev).length === 0 ? { [targetDate]: [startMin] } : prev,
+                );
               }
             } catch {
               // ignore invalid start param
@@ -202,11 +199,8 @@ export function BookingWizard({
           try {
             const startMin = timeToMinutes(initialStartSlot);
             const s1 = data.slots.find((s) => s.startMinute === startMin && s.status === 'available');
-            const s2 = data.slots.find(
-              (s) => s.startMinute === startMin + 30 && s.status === 'available',
-            );
-            if (s1 && s2) {
-              setSelectedMinutes([startMin, startMin + 30]);
+            if (s1) {
+              setSelectedByDate({ [initialDateWib]: [startMin] });
             }
           } catch {
             // ignore
@@ -223,7 +217,7 @@ export function BookingWizard({
 
   // Pointer up global handler for drag selection
   React.useEffect(() => {
-    const endDrag = () => setDragAnchor(null);
+    const endDrag = () => setDragMode(null);
     window.addEventListener('pointerup', endDrag);
     return () => window.removeEventListener('pointerup', endDrag);
   }, []);
@@ -238,7 +232,7 @@ export function BookingWizard({
       const diff = Math.max(0, Math.floor((new Date(holdExpiresAt).getTime() - Date.now()) / 1000));
       setRemainingSeconds(diff);
       if (diff === 0 && step === 3) {
-        setHoldId(null);
+        setHoldIds([]);
         setHoldExpiresAt(null);
         setStep(1);
         setFormError('Your 10-minute slot hold expired. Please re-select your slots.');
@@ -248,65 +242,101 @@ export function BookingWizard({
     return () => clearInterval(interval);
   }, [holdExpiresAt, step, fetchAvailability]);
 
-  const selectRangeBetween = (a: number, b: number) => {
-    const low = Math.min(a, b);
-    const high = Math.max(a, b);
-    const range: number[] = [];
-    for (let m = low; m <= high; m += 30) {
-      const cell = slots.find((s) => s.startMinute === m);
-      if (!cell || cell.status !== 'available') {
-        return; // stop if range hits an unavailable slot
+  const activeDateMinutes = React.useMemo(
+    () => selectedByDate[dateWib] ?? [],
+    [selectedByDate, dateWib],
+  );
+
+  const updateCurrentDateMinutes = (updater: (prev: number[]) => number[]) => {
+    setSelectedByDate((prev) => {
+      const nextForDay = updater(prev[dateWib] ?? []);
+      if (nextForDay.length === 0) {
+        const clone = { ...prev };
+        delete clone[dateWib];
+        return clone;
       }
-      range.push(m);
-    }
-    // If single 30-min slot clicked and next slot is available, auto-expand to 1h minimum
-    if (range.length === 1) {
-      const nextCell = slots.find((s) => s.startMinute === range[0] + 30);
-      if (nextCell && nextCell.status === 'available') {
-        range.push(range[0] + 30);
-      }
-    }
-    setSelectedMinutes(range);
-    setFormError(null);
+      return {
+        ...prev,
+        [dateWib]: nextForDay,
+      };
+    });
   };
 
   const handleSlotPointerDown = (slot: DailySlotCell) => {
     if (slot.status !== 'available') return;
 
-    // If user clicks an adjacent open slot to extend current contiguous selection
-    if (selectedMinutes.length >= 2) {
-      const sorted = [...selectedMinutes].sort((x, y) => x - y);
-      const minSel = sorted[0];
-      const maxSel = sorted[sorted.length - 1];
-
-      if (slot.startMinute > maxSel) {
-        selectRangeBetween(minSel, slot.startMinute);
-        setDragAnchor(minSel);
-        return;
-      }
-      if (slot.startMinute === maxSel && sorted.length > 2) {
-        // Shrink by 30m from end
-        setSelectedMinutes(sorted.slice(0, -1));
-        return;
-      }
+    const alreadySelected = activeDateMinutes.includes(slot.startMinute);
+    if (alreadySelected) {
+      updateCurrentDateMinutes((prev) => prev.filter((m) => m !== slot.startMinute));
+      setDragMode('remove');
+    } else {
+      updateCurrentDateMinutes((prev) =>
+        [...new Set([...prev, slot.startMinute])].sort((a, b) => a - b),
+      );
+      setDragMode('add');
     }
-
-    setDragAnchor(slot.startMinute);
-    selectRangeBetween(slot.startMinute, slot.startMinute);
+    setFormError(null);
   };
 
   const handleSlotPointerEnter = (slot: DailySlotCell) => {
-    if (dragAnchor === null || slot.status !== 'available') return;
-    selectRangeBetween(dragAnchor, slot.startMinute);
+    if (!dragMode || slot.status !== 'available') return;
+    if (dragMode === 'add') {
+      updateCurrentDateMinutes((prev) =>
+        prev.includes(slot.startMinute)
+          ? prev
+          : [...prev, slot.startMinute].sort((a, b) => a - b),
+      );
+    } else {
+      updateCurrentDateMinutes((prev) => prev.filter((m) => m !== slot.startMinute));
+    }
+    setFormError(null);
   };
 
-  const selectionValidation = React.useMemo(
-    () => validateContiguousSelection(selectedMinutes, slots),
-    [selectedMinutes, slots],
-  );
+  // Multi-date selections sorted chronologically for Booking Summary, calendar badges, and checkout
+  const selectionsByDateList = React.useMemo(() => {
+    return Object.entries(selectedByDate)
+      .filter(([, mins]) => mins.length > 0)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([d, mins]) => {
+        const sorted = [...new Set(mins)].sort((a, b) => a - b);
+        const blocks = groupSelectedSlotsToRanges(sorted);
+        const minsTotal = blocks.reduce((sum, blk) => sum + blk.durationMinutes, 0);
+        return {
+          dateWib: d,
+          startMinutes: sorted,
+          blocks,
+          durationMinutes: minsTotal,
+        };
+      });
+  }, [selectedByDate]);
 
-  const durationMinutes = selectionValidation.valid ? selectionValidation.durationMinutes ?? 0 : 0;
+  const markedDates = React.useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const entry of selectionsByDateList) {
+      map[entry.dateWib] = entry.startMinutes.length;
+    }
+    return map;
+  }, [selectionsByDateList]);
+
+  const activeDayValidation = React.useMemo(() => {
+    if (activeDateMinutes.length === 0 || loadingSlots) return { valid: true as const };
+    return validateSlotSelection(activeDateMinutes, slots);
+  }, [activeDateMinutes, loadingSlots, slots]);
+
+  const durationMinutes = React.useMemo(
+    () => selectionsByDateList.reduce((sum, item) => sum + item.durationMinutes, 0),
+    [selectionsByDateList],
+  );
   const durationHours = durationMinutes / 60;
+  const hasValidSelection =
+    selectionsByDateList.length > 0 && durationMinutes >= 60 && activeDayValidation.valid;
+
+  const selectedScheduleSummary = React.useMemo(() => {
+    if (selectionsByDateList.length === 0) return '';
+    return selectionsByDateList
+      .map((entry) => `${formatDateWibReadable(entry.dateWib)} (${formatSelectedBlocksWib(entry.blocks)})`)
+      .join(' · ');
+  }, [selectionsByDateList]);
 
   const priceBreakdown = React.useMemo(() => {
     if (!selectedRoom || durationMinutes < 60) return null;
@@ -329,21 +359,56 @@ export function BookingWizard({
       if (attendees > firstRoom.capacity) setAttendees(firstRoom.capacity);
       void fetchAvailability(firstRoom.id, dateWib);
     }
-    setSelectedMinutes([]);
+    setSelectedByDate({});
   };
 
   const handleRoomSwitch = (newRoomId: string) => {
     setRoomId(newRoomId);
     const nextRoom = rooms.find((r) => r.id === newRoomId);
     if (nextRoom && attendees > nextRoom.capacity) setAttendees(nextRoom.capacity);
-    setSelectedMinutes([]);
+    setSelectedByDate({});
     void fetchAvailability(newRoomId, dateWib);
   };
 
   const handleDateSwitch = (newDate: string) => {
     setDateWib(newDate);
-    setSelectedMinutes([]);
+    setFormError(null);
     void fetchAvailability(selectedRoom?.id, newDate);
+  };
+
+  const handleRemoveBlock = (targetDateWib: string, blockStart: number, blockEnd: number) => {
+    setSelectedByDate((prev) => {
+      const current = prev[targetDateWib] ?? [];
+      const filtered = current.filter((m) => m < blockStart || m >= blockEnd);
+      const next = { ...prev };
+      if (filtered.length === 0) {
+        delete next[targetDateWib];
+      } else {
+        next[targetDateWib] = filtered;
+      }
+      if (Object.keys(next).length === 0 && step > 1) {
+        setStep(1);
+      }
+      return next;
+    });
+    if (holdIds.length > 0) {
+      void releaseBookingHoldAction(holdIds);
+      setHoldIds([]);
+      setHoldExpiresAt(null);
+      if (step === 3) setStep(1);
+    }
+    setFormError(null);
+  };
+
+  const handleResetAllSelections = () => {
+    setSelectedByDate({});
+    if (holdIds.length > 0) {
+      void releaseBookingHoldAction(holdIds);
+      setHoldIds([]);
+      setHoldExpiresAt(null);
+    }
+    if (step > 1) setStep(1);
+    setFormError(null);
   };
 
   const toggleAddOn = (id: string) => {
@@ -353,8 +418,11 @@ export function BookingWizard({
   };
 
   const goToStep2 = () => {
-    if (!selectionValidation.valid) {
-      setFormError(selectionValidation.reason ?? 'Select at least 1 contiguous hour.');
+    if (!hasValidSelection) {
+      setFormError(
+        (!activeDayValidation.valid ? activeDayValidation.reason : null) ??
+          'Select at least 1 hour to continue.',
+      );
       return;
     }
     setFormError(null);
@@ -363,8 +431,8 @@ export function BookingWizard({
 
   const goToStep3WithHold = async () => {
     setFormError(null);
-    if (!selectionValidation.valid || !selectedRoom) {
-      setFormError('Select valid contiguous slots first.');
+    if (!hasValidSelection || !selectedRoom) {
+      setFormError('Select at least 1 hour first.');
       setStep(1);
       return;
     }
@@ -390,15 +458,19 @@ export function BookingWizard({
 
     setAcquiringHold(true);
     try {
+      const payloadDates = selectionsByDateList.map((entry) => ({
+        dateWib: entry.dateWib,
+        startMinutes: entry.startMinutes,
+      }));
       const res = await acquireBookingHoldAction({
         roomId: selectedRoom.id,
-        dateWib,
-        selectedStartMinutes: selectedMinutes,
+        selectionsByDate: payloadDates,
         clientKey,
-        previousHoldId: holdId,
+        previousHoldIds: holdIds,
       });
 
-      if (!res.ok || !res.holdId || !res.expiresAt) {
+      const nextHoldIds = res.holdIds && res.holdIds.length > 0 ? res.holdIds : res.holdId ? [res.holdId] : [];
+      if (!res.ok || nextHoldIds.length === 0 || !res.expiresAt) {
         setFormError(res.error ?? 'Could not hold slots.');
         toast({
           title: 'Slot unavailable',
@@ -410,7 +482,7 @@ export function BookingWizard({
         return;
       }
 
-      setHoldId(res.holdId);
+      setHoldIds(nextHoldIds);
       setHoldExpiresAt(res.expiresAt);
       setRemainingSeconds(
         Math.max(0, Math.floor((new Date(res.expiresAt).getTime() - Date.now()) / 1000)),
@@ -418,7 +490,7 @@ export function BookingWizard({
       setStep(3);
       toast({
         title: 'Slots locked for 10 minutes',
-        description: `${formatTimeRangeWib(selectionValidation.startMinute!, selectionValidation.endMinute!)} reserved while you check out.`,
+        description: `${selectedScheduleSummary} reserved while you check out.`,
         variant: 'default',
       });
     } finally {
@@ -427,9 +499,9 @@ export function BookingWizard({
   };
 
   const releaseHoldAndGoBack = async (targetStep: 1 | 2) => {
-    if (holdId) {
-      await releaseBookingHoldAction(holdId);
-      setHoldId(null);
+    if (holdIds.length > 0) {
+      await releaseBookingHoldAction(holdIds);
+      setHoldIds([]);
       setHoldExpiresAt(null);
     }
     setStep(targetStep);
@@ -439,7 +511,9 @@ export function BookingWizard({
   };
 
   const handleConfirmAndPay = async () => {
-    if (!holdId || !selectedRoom || !selectionValidation.valid) {
+    const primaryEntry = selectionsByDateList[0];
+    const primaryBlock = primaryEntry?.blocks[0];
+    if (holdIds.length === 0 || !selectedRoom || !hasValidSelection || !primaryEntry || !primaryBlock) {
       setFormError('Hold expired. Please select your slots again.');
       setStep(1);
       return;
@@ -454,11 +528,16 @@ export function BookingWizard({
     setFormError(null);
     try {
       const res = await createBookingCheckoutAction({
-        holdId,
+        holdId: holdIds[0],
+        holdIds,
         roomId: selectedRoom.id,
-        dateWib,
-        startMinute: selectionValidation.startMinute!,
-        endMinute: selectionValidation.endMinute!,
+        dateWib: primaryEntry.dateWib,
+        startMinute: primaryBlock.startMinute,
+        endMinute: primaryBlock.endMinute,
+        selectionsByDate: selectionsByDateList.map((entry) => ({
+          dateWib: entry.dateWib,
+          startMinutes: entry.startMinutes,
+        })),
         title: title.trim(),
         attendees,
         bookerName: bookerName.trim(),
@@ -630,149 +709,148 @@ export function BookingWizard({
                   </div>
                 </div>
 
-                {/* Date Scroller (next 30 WIB days, mobile horizontal scroll) */}
-                <div className="rounded-[22px] border border-neutral-200 bg-neutral-0 p-5 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="text-base font-bold text-navy-900">
-                      2. Pick date (next 30 days, WIB)
-                    </h2>
-                    <input
-                      type="date"
-                      aria-label="Jump to date"
-                      min={todayWib}
-                      max={addDaysToDateWib(todayWib, MAX_BOOKING_DAYS_AHEAD - 1)}
-                      value={dateWib}
-                      onChange={(e) => e.target.value && handleDateSwitch(e.target.value)}
-                      className="h-9 rounded-[8px] border border-neutral-300 bg-cloud-50 px-2.5 font-lab text-xs font-semibold text-navy-900"
-                    />
-                  </div>
-
-                  <div className="mt-3 flex gap-2 overflow-x-auto pb-2">
-                    {dateStrip.map((d) => {
-                      const active = d.dateWib === dateWib;
-                      return (
-                        <button
-                          key={d.dateWib}
-                          type="button"
-                          onClick={() => handleDateSwitch(d.dateWib)}
-                          data-testid={`date-pill-${d.dateWib}`}
-                          className={`flex min-w-[70px] shrink-0 flex-col items-center rounded-[12px] border px-3 py-2.5 transition-colors cursor-pointer ${
-                            active
-                              ? 'border-signal-500 bg-navy-900 text-neutral-0'
-                              : 'border-neutral-200 bg-cloud-50 text-navy-900 hover:bg-mist-100'
-                          }`}
-                        >
-                          <span
-                            className={`text-[10px] font-semibold uppercase ${
-                              active ? 'text-signal-500' : 'text-slate-500'
-                            }`}
-                          >
-                            {d.weekday}
-                          </span>
-                          <span className="mt-0.5 font-lab text-base font-extrabold">
-                            {d.dayNum}
-                          </span>
-                          <span className={`text-[10px] ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
-                            {d.monthName}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Hourly 30-Minute WIB Slot Grid (Click or Drag) */}
-                <div className="rounded-[22px] border border-neutral-200 bg-neutral-0 p-5 sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
+                {/* Unified Calendly-Style Month Calendar + 30-Minute WIB Slot Picker */}
+                <div className="rounded-[22px] border border-neutral-200 bg-neutral-0 p-4 sm:p-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
                       <h2 className="text-base font-bold text-navy-900">
-                        3. Select contiguous time slots (min. 1 hour)
+                        2. Pick date &amp; time (WIB)
                       </h2>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        Click or drag across 30-minute WIB slots (08:00–20:00). Selecting a start
-                        slot automatically picks 1 hour; click a later slot to extend.
+                        Pick any open day(s), then tap 1-hour WIB blocks (back-to-back, different
+                        hours, or across multiple dates — min. 1 hour).
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => void fetchAvailability()}
-                      className="inline-flex items-center gap-1 rounded-[8px] border border-neutral-200 px-2.5 py-1.5 text-xs font-semibold text-steel-600 hover:bg-cloud-50 cursor-pointer"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-[8px] border border-neutral-200 bg-cloud-50 px-2.5 py-1.5 text-xs font-semibold text-steel-600 transition-colors hover:bg-mist-100 cursor-pointer"
                     >
                       <RefreshCw className="h-3.5 w-3.5" />
                       Refresh
                     </button>
                   </div>
 
-                  {loadingSlots ? (
-                    <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
-                      {Array.from({ length: 24 }).map((_, i) => (
-                        <Skeleton key={i} className="h-12" />
-                      ))}
-                    </div>
-                  ) : (
-                    <div
-                      className="mt-4 grid select-none grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6"
-                      role="grid"
-                      aria-label="Hourly 30-minute WIB booking slots"
-                    >
-                      {slots.map((slot) => {
-                        const isSelected = selectedMinutes.includes(slot.startMinute);
-                        const isAvailable = slot.status === 'available';
+                  <div className="mt-4 grid gap-5 md:grid-cols-[288px_minmax(0,1fr)] lg:grid-cols-[276px_minmax(0,1fr)] xl:grid-cols-[308px_minmax(0,1fr)]">
+                    {/* Left: Interactive Full Month Calendar */}
+                    <BookingMonthCalendar
+                      selectedDateWib={dateWib}
+                      todayWib={todayWib}
+                      minDateWib={todayWib}
+                      maxDateWib={maxBookingDateWib}
+                      onSelectDate={handleDateSwitch}
+                      markedDates={markedDates}
+                    />
 
-                        return (
-                          <button
-                            key={slot.slotKey}
-                            type="button"
-                            disabled={!isAvailable}
-                            data-testid={`slot-${slot.slotKey}`}
-                            data-slot-status={isSelected ? 'selected' : slot.status}
-                            onPointerDown={() => handleSlotPointerDown(slot)}
-                            onPointerEnter={() => handleSlotPointerEnter(slot)}
-                            className={`relative flex min-h-[52px] flex-col items-center justify-center rounded-[10px] border px-2 py-2 transition-all ${
-                              isSelected
-                                ? 'border-signal-600 bg-signal-500 text-ink shadow-xs cursor-pointer'
-                                : isAvailable
-                                  ? 'border-neutral-200 bg-neutral-0 text-navy-900 hover:border-signal-500 hover:bg-signal-100/70 cursor-pointer'
-                                  : slot.status === 'held'
-                                    ? 'border-signal-600/40 bg-signal-100/40 text-navy-900/60 cursor-not-allowed'
-                                    : 'border-neutral-200/70 bg-mist-100 text-neutral-400 cursor-not-allowed'
+                    {/* Right: Selected Date Banner + 1-Hour WIB Time Slot Grid (4/row desktop, 3/row mobile) */}
+                    <div className="flex min-w-0 flex-col">
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-neutral-200 bg-cloud-50 px-3.5 py-2.5">
+                        <span className="inline-flex items-center gap-2 text-xs font-bold text-navy-900 sm:text-sm">
+                          <Calendar className="h-4 w-4 shrink-0 text-steel-600" />
+                          {formatDateWibReadable(dateWib)}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {activeDateMinutes.length > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => updateCurrentDateMinutes(() => [])}
+                              className="rounded-full border border-neutral-300 bg-neutral-0 px-2 py-0.5 text-[11px] font-semibold text-slate-500 hover:border-navy-700 hover:text-navy-900 cursor-pointer"
+                            >
+                              Clear day ({activeDateMinutes.length}h)
+                            </button>
+                          ) : null}
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 font-lab text-[11px] font-bold ${
+                              loadingSlots
+                                ? 'bg-mist-100 text-slate-500'
+                                : openSlotsCount > 0
+                                  ? 'bg-success/12 text-success'
+                                  : 'bg-mist-100 text-neutral-500'
                             }`}
                           >
-                            <div className="flex items-center gap-1">
-                              <span className="font-lab text-xs font-bold">{slot.slotKey}</span>
-                              {isSelected ? <SlotLockCheck locked /> : null}
-                            </div>
-                            <span
-                              className={`mt-0.5 text-[10px] font-semibold ${
-                                isSelected
-                                  ? 'text-ink'
-                                  : isAvailable
-                                    ? 'text-success'
-                                    : slot.status === 'held'
-                                      ? 'text-navy-900'
-                                      : 'text-neutral-500'
-                              }`}
-                            >
-                              {isSelected
-                                ? 'Selected'
-                                : isAvailable
-                                  ? 'Open'
-                                  : slot.status === 'held'
-                                    ? 'Held'
-                                    : slot.status === 'blocked'
-                                      ? 'Maint.'
-                                      : slot.status === 'past'
-                                        ? 'Past'
-                                        : 'Booked'}
-                            </span>
-                          </button>
-                        );
-                      })}
+                            {loadingSlots
+                              ? 'Checking…'
+                              : openSlotsCount > 0
+                                ? `${openSlotsCount} h open`
+                                : 'Fully booked'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {loadingSlots ? (
+                        <div className="mt-2.5 grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+                          {Array.from({ length: 12 }).map((_, i) => (
+                            <Skeleton key={i} className="h-[38px]" />
+                          ))}
+                        </div>
+                      ) : (
+                        <div
+                          className="mt-2.5 grid select-none grid-cols-3 gap-1.5 sm:grid-cols-4"
+                          role="grid"
+                          aria-label="Hourly 1-hour WIB booking slots"
+                        >
+                          {slots.map((slot) => {
+                            const isSelected = activeDateMinutes.includes(slot.startMinute);
+                            const isAvailable = slot.status === 'available';
+
+                            return (
+                              <button
+                                key={slot.slotKey}
+                                type="button"
+                                disabled={!isAvailable}
+                                data-testid={`slot-${slot.slotKey}`}
+                                data-slot-status={isSelected ? 'selected' : slot.status}
+                                onPointerDown={() => handleSlotPointerDown(slot)}
+                                onPointerEnter={() => handleSlotPointerEnter(slot)}
+                                className={`relative flex min-h-[40px] flex-col items-center justify-center rounded-[8px] border px-1 py-1 transition-all sm:min-h-[38px] ${
+                                  isSelected
+                                    ? 'border-signal-600 bg-signal-500 text-ink shadow-xs cursor-pointer'
+                                    : isAvailable
+                                      ? 'border-neutral-200 bg-neutral-0 text-navy-900 hover:border-signal-500 hover:bg-signal-100/70 cursor-pointer'
+                                      : slot.status === 'held'
+                                        ? 'border-signal-600/40 bg-signal-100/40 text-navy-900/60 cursor-not-allowed'
+                                        : 'border-neutral-200/70 bg-mist-100 text-neutral-400 cursor-not-allowed'
+                                }`}
+                              >
+                                <div className="flex items-center gap-0.5">
+                                  <span className="whitespace-nowrap font-lab text-[10px] font-bold tracking-tight sm:text-[11px]">
+                                    {slot.slotKey}-{minutesToTime(slot.endMinute)}
+                                  </span>
+                                  {isSelected ? <SlotLockCheck locked /> : null}
+                                </div>
+                                <span
+                                  className={`text-[10px] font-semibold leading-tight ${
+                                    isSelected
+                                      ? 'text-ink'
+                                      : isAvailable
+                                        ? 'text-success'
+                                        : slot.status === 'held'
+                                          ? 'text-navy-900'
+                                          : 'text-neutral-500'
+                                  }`}
+                                >
+                                  {isSelected
+                                    ? 'Selected'
+                                    : isAvailable
+                                      ? 'Open'
+                                      : slot.status === 'held'
+                                        ? 'Held'
+                                        : slot.status === 'blocked'
+                                          ? 'Maint.'
+                                          : slot.status === 'past'
+                                            ? 'Past'
+                                            : 'Booked'}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                  )}
+                  </div>
 
                   {/* Legend */}
-                  <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-neutral-200 pt-3.5 text-[11px] text-slate-500">
+                  <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-neutral-200 pt-3.5 text-[11px] text-slate-500">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-3 w-3 rounded border border-signal-600 bg-signal-500" />
                       Your selection
@@ -782,11 +860,11 @@ export function BookingWizard({
                       Available
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-3 w-3 rounded bg-signal-100 border border-signal-600/40" />
+                      <span className="h-3 w-3 rounded border border-signal-600/40 bg-signal-100" />
                       Held (10m checkout lock)
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="h-3 w-3 rounded bg-mist-100 border border-neutral-300" />
+                      <span className="h-3 w-3 rounded border border-neutral-300 bg-mist-100" />
                       Booked / Past
                     </span>
                   </div>
@@ -795,9 +873,10 @@ export function BookingWizard({
                     <Button
                       type="button"
                       size="lg"
-                      disabled={!selectionValidation.valid}
+                      disabled={!hasValidSelection}
                       onClick={goToStep2}
                       data-testid="booking-next-step2"
+                      className="w-full sm:w-auto"
                     >
                       Continue to details
                       <ArrowRight className="h-4 w-4" />
@@ -1046,15 +1125,20 @@ export function BookingWizard({
                     </div>
                     <div>
                       <dt className="font-lab text-[11px] uppercase text-slate-500">Schedule (WIB)</dt>
-                      <dd className="mt-0.5 font-lab font-bold text-navy-900">
-                        {formatDateWibReadable(dateWib)}
+                      <dd className="mt-1 space-y-1">
+                        {selectionsByDateList.map((entry) => (
+                          <div key={entry.dateWib}>
+                            <p className="font-lab text-xs font-bold text-navy-900">
+                              {formatDateWibReadable(entry.dateWib)}
+                            </p>
+                            <p className="font-lab text-xs text-steel-600">
+                              {formatSelectedBlocksWib(entry.blocks)}
+                            </p>
+                          </div>
+                        ))}
                       </dd>
-                      <dd className="font-lab text-xs text-steel-600">
-                        {formatTimeRangeWib(
-                          selectionValidation.startMinute!,
-                          selectionValidation.endMinute!,
-                        )}{' '}
-                        ({formatHours(durationHours)})
+                      <dd className="mt-1 font-lab text-[11px] font-semibold text-slate-500">
+                        Total: {formatHours(durationHours)}
                       </dd>
                     </div>
                     <div>
@@ -1183,18 +1267,34 @@ export function BookingWizard({
 
         {/* STICKY BOOKING SUMMARY SIDEBAR */}
         <aside className="lg:col-span-4">
-          <div className="sticky top-22 rounded-[22px] border border-neutral-200 bg-neutral-0 p-5 shadow-[var(--shadow-floating)]">
-            <div className="flex items-center justify-between border-b border-neutral-200 pb-3.5">
+          <div
+            className="sticky top-22 rounded-[22px] border border-neutral-200 bg-neutral-0 p-5 shadow-[var(--shadow-floating)]"
+            data-testid="booking-summary"
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-neutral-200 pb-3.5">
               <span className="font-lab text-xs font-bold uppercase tracking-wider text-steel-600">
                 BOOKING SUMMARY
               </span>
-              {holdId ? (
-                <Badge variant="signal" className="font-lab">
-                  <Lock className="h-3 w-3" /> {countdownLabel}
-                </Badge>
-              ) : (
-                <Badge variant="neutral">WIB</Badge>
-              )}
+              <div className="flex items-center gap-1.5">
+                {selectionsByDateList.length > 0 && !submittingCheckout ? (
+                  <button
+                    type="button"
+                    onClick={handleResetAllSelections}
+                    data-testid="summary-reset-all"
+                    className="inline-flex items-center gap-1 rounded-full border border-neutral-200 bg-cloud-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500 transition-colors hover:border-danger/50 hover:bg-danger/10 hover:text-danger cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    Reset all
+                  </button>
+                ) : null}
+                {holdIds.length > 0 ? (
+                  <Badge variant="signal" className="font-lab">
+                    <Lock className="h-3 w-3" /> {countdownLabel}
+                  </Badge>
+                ) : (
+                  <Badge variant="neutral">WIB</Badge>
+                )}
+              </div>
             </div>
 
             <div className="mt-4 space-y-2.5 text-sm">
@@ -1206,26 +1306,76 @@ export function BookingWizard({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 rounded-[10px] bg-cloud-50 px-3 py-2 text-xs">
-                <Calendar className="h-3.5 w-3.5 text-steel-600" />
-                <span className="font-medium text-navy-900">
-                  {formatDateWibReadable(dateWib)}
-                </span>
-              </div>
+              {selectionsByDateList.length > 0 ? (
+                <div className="space-y-2">
+                  {selectionsByDateList.map((entry) => (
+                    <div
+                      key={entry.dateWib}
+                      className="rounded-[12px] border border-signal-500/40 bg-signal-100/55 p-2.5 text-xs"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleDateSwitch(entry.dateWib)}
+                        className="flex w-full items-center justify-between gap-2 text-left font-semibold text-navy-900 hover:text-steel-600 cursor-pointer"
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar className="h-3.5 w-3.5 shrink-0 text-steel-600" />
+                          {formatDateWibReadable(entry.dateWib)}
+                        </span>
+                        <span className="font-lab text-[11px] font-bold text-ink">
+                          {formatHours(entry.durationMinutes / 60)}
+                        </span>
+                      </button>
 
-              {selectionValidation.valid ? (
-                <div className="flex items-center justify-between rounded-[10px] bg-signal-100 px-3 py-2 text-xs text-ink">
-                  <span className="inline-flex items-center gap-1.5 font-lab font-bold">
-                    <Clock className="h-3.5 w-3.5" />
-                    {minutesToTime(selectionValidation.startMinute!)}–
-                    {minutesToTime(selectionValidation.endMinute!)} WIB
-                  </span>
-                  <span className="font-lab font-bold">{formatHours(durationHours)}</span>
+                      <div className="mt-1.5 space-y-1">
+                        {entry.blocks.map((block) => (
+                          <div
+                            key={`${entry.dateWib}-${block.startMinute}`}
+                            className="flex items-center justify-between gap-2 rounded-[8px] bg-neutral-0/90 px-2.5 py-1.5 text-ink"
+                          >
+                            <span className="inline-flex items-center gap-1.5 font-lab text-[11px] font-bold">
+                              <Clock className="h-3 w-3 shrink-0 text-steel-600" />
+                              {minutesToTime(block.startMinute)} - {minutesToTime(block.endMinute)} WIB
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleRemoveBlock(entry.dateWib, block.startMinute, block.endMinute)
+                              }
+                              aria-label={`Remove ${formatDateWibReadable(entry.dateWib)} ${minutesToTime(block.startMinute)} - ${minutesToTime(block.endMinute)} WIB`}
+                              data-testid={`summary-remove-${entry.dateWib}-${block.startMinute}`}
+                              className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-slate-500 transition-colors hover:bg-danger/15 hover:text-danger cursor-pointer"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+
+                  <div className="flex items-center justify-between rounded-[10px] bg-cloud-50 px-3 py-1.5 text-[11px] font-semibold text-slate-500">
+                    <span>
+                      {selectionsByDateList.length}{' '}
+                      {selectionsByDateList.length === 1 ? 'date' : 'dates'} selected
+                    </span>
+                    <span className="font-lab font-bold text-navy-900">
+                      Total: {formatHours(durationHours)}
+                    </span>
+                  </div>
                 </div>
               ) : (
-                <p className="rounded-[10px] border border-dashed border-neutral-300 px-3 py-2 text-xs text-slate-500">
-                  Select at least 1 hour (two 30-min slots) to calculate your live total.
-                </p>
+                <>
+                  <div className="flex items-center gap-2 rounded-[10px] bg-cloud-50 px-3 py-2 text-xs">
+                    <Calendar className="h-3.5 w-3.5 text-steel-600" />
+                    <span className="font-medium text-navy-900">
+                      {formatDateWibReadable(dateWib)}
+                    </span>
+                  </div>
+                  <p className="rounded-[10px] border border-dashed border-neutral-300 px-3 py-2 text-xs text-slate-500">
+                    Select at least 1 hour to calculate your live total.
+                  </p>
+                </>
               )}
             </div>
 

@@ -75,15 +75,46 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       await pageA.getByTestId('demo-login-tenant').click();
       await expect(pageA).toHaveURL(/\/portal/);
 
-      // Open /book for Kebon Sirih Focus Pod Alpha 28 days ahead (within 30-day window & guaranteed open)
+      // Open /book for Kebon Sirih Focus Pod Alpha 28 days ahead (within 12-month window & guaranteed open)
       const targetDate = getFutureWibDate(28);
+      const targetDate2 = getFutureWibDate(29);
       await pageA.goto(`/book?room=room-kbs-01&date=${targetDate}`);
 
-      // Select 14:00 (auto-selects 14:00 & 14:30 = 1h), then click 15:30 to extend to 2h (14:00-16:00)
+      // Verify full interactive month calendar synced to the target date's month
+      await expect(pageA.getByTestId('booking-calendar')).toBeVisible();
+      await expect(pageA.getByTestId(`date-cell-${targetDate}`)).toHaveAttribute(
+        'data-selected',
+        'true',
+      );
+
+      // Select nearest hours (14:00-15:00 & 15:00-16:00) PLUS a separate hour (17:00-18:00) on Day 1
+      await expect(pageA.getByTestId('slot-14:00')).toContainText('14:00-15:00');
       await pageA.getByTestId('slot-14:00').click();
-      await pageA.getByTestId('slot-15:30').click();
+      await pageA.getByTestId('slot-15:00').click();
+      await pageA.getByTestId('slot-17:00').click();
       await expect(pageA.getByTestId('slot-14:00')).toHaveAttribute('data-slot-status', 'selected');
-      await expect(pageA.getByTestId('slot-15:30')).toHaveAttribute('data-slot-status', 'selected');
+      await expect(pageA.getByTestId('slot-15:00')).toHaveAttribute('data-slot-status', 'selected');
+      await expect(pageA.getByTestId('slot-17:00')).toHaveAttribute('data-slot-status', 'selected');
+
+      // Switch to Day 2 on the calendar -> Day 1 MUST persist in Booking Summary & stay marked on calendar!
+      const [y2, m2, d2] = targetDate2.split('-');
+      await pageA.getByTestId('calendar-input-day').fill(d2);
+      await pageA.getByTestId('calendar-input-month').fill(m2);
+      await pageA.getByTestId('calendar-input-year').fill(y2);
+      await pageA.getByTestId('calendar-jump-submit').click();
+      await expect(pageA.getByTestId(`date-cell-${targetDate2}`)).toHaveAttribute(
+        'data-selected',
+        'true',
+      );
+      await expect(pageA.getByTestId('slot-10:00')).toHaveAttribute('data-slot-status', 'available');
+      await pageA.getByTestId('slot-10:00').click();
+
+      // Verify Booking Summary holds BOTH dates (2 dates, 4 h total), then remove just Day 1's 17:00-18:00 block
+      const summary = pageA.getByTestId('booking-summary');
+      await expect(summary).toContainText('2 dates selected');
+      await expect(summary).toContainText('Total: 4 h');
+      await pageA.getByTestId(`summary-remove-${targetDate}-1020`).click();
+      await expect(summary).toContainText('Total: 3 h');
       await pageA.getByTestId('booking-next-step2').click();
 
       // Verify remaining monthly quota is surfaced, toggle quota off so Xendit mock checkout runs
@@ -91,28 +122,37 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       await pageA.getByLabel('Meeting title').fill('E2E Boardroom Pitch Review');
       await pageA.getByTestId('toggle-apply-quota').click();
 
-      // Lock slots (acquires SET NX 10-minute hold)
+      // Lock slots (acquires SET NX 10-minute holds across BOTH Day 1 and Day 2!)
       await pageA.getByTestId('booking-lock-step3').click();
       await expect(pageA.getByTestId('hold-countdown-banner')).toBeVisible();
 
-      // Second independent browser checks same room & date -> MUST see 14:00 & 15:00 as HELD (disabled)
+      // Second independent browser checks Day 1 -> 14:00 & 15:00 HELD, while 16:00 & removed 17:00 stay OPEN!
       await pageB.goto(`/book?room=room-kbs-01&date=${targetDate}`);
       await expect(pageB.getByTestId('slot-14:00')).toHaveAttribute('data-slot-status', 'held');
       await expect(pageB.getByTestId('slot-14:00')).toBeDisabled();
       await expect(pageB.getByTestId('slot-15:00')).toHaveAttribute('data-slot-status', 'held');
+      await expect(pageB.getByTestId('slot-16:00')).toHaveAttribute('data-slot-status', 'available');
+      await expect(pageB.getByTestId('slot-17:00')).toHaveAttribute('data-slot-status', 'available');
+
+      // Second independent browser checks Day 2 -> 10:00 is HELD!
+      await pageB.goto(`/book?room=room-kbs-01&date=${targetDate2}`);
+      await expect(pageB.getByTestId('slot-10:00')).toHaveAttribute('data-slot-status', 'held');
 
       // User A completes payment via Mock Xendit Simulator
       await pageA.getByTestId('booking-submit-pay').click();
       await expect(pageA).toHaveURL(/\/pay\/mock\//);
       await pageA.getByTestId('mock-pay-success').click();
 
-      // Booking confirmation page + .ics link -> verify in Portal Bookings
+      // Booking confirmation page lists BOTH dates & sessions + .ics link -> verify in Portal Bookings
       await expect(pageA).toHaveURL(/\/book\/success\//);
       await expect(pageA.getByText('Your room is locked in')).toBeVisible();
+      await expect(pageA.getByText('14:00–16:00 WIB')).toBeVisible();
+      await expect(pageA.getByText('10:00–11:00 WIB')).toBeVisible();
       await expect(pageA.getByRole('link', { name: /Add to calendar/i })).toBeVisible();
 
       await pageA.goto('/portal/bookings');
-      await expect(pageA.getByText('E2E Boardroom Pitch Review')).toBeVisible();
+      await expect(pageA.getByText('E2E Boardroom Pitch Review (Session 1/2)')).toBeVisible();
+      await expect(pageA.getByText('E2E Boardroom Pitch Review (Session 2/2)')).toBeVisible();
     } finally {
       await tenantContext.close();
       await otherUserContext.close();
@@ -243,6 +283,48 @@ test.describe('MeetingLab Core End-to-End Flows', () => {
       );
       expect(hasOverflow, `Horizontal overflow detected on ${route} at 375px`).toBe(false);
     }
+
+    // Verify full Month Calendar works cleanly on 375px mobile (/book is currently loaded)
+    await expect(page.getByTestId('booking-calendar')).toBeVisible();
+    const tomorrowDate = getFutureWibDate(1);
+    await page.getByTestId('calendar-quick-tomorrow').click();
+    await expect(page.getByTestId(`date-cell-${tomorrowDate}`)).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+
+    // Verify typing an exact date 6 months ahead (DD / MM / YYYY) jumps calendar smoothly on mobile
+    const sixMonthsDate = getFutureWibDate(180);
+    const [sixY, sixM, sixD] = sixMonthsDate.split('-');
+    await page.getByTestId('calendar-input-day').fill(sixD);
+    await page.getByTestId('calendar-input-month').fill(sixM);
+    await page.getByTestId('calendar-input-year').fill(sixY);
+    await page.getByTestId('calendar-jump-submit').click();
+    await expect(page.getByTestId(`date-cell-${sixMonthsDate}`)).toHaveAttribute(
+      'data-selected',
+      'true',
+    );
+
+    // Verify invalid calendar date (31/02) displays inline error
+    await page.getByTestId('calendar-input-day').fill('31');
+    await page.getByTestId('calendar-input-month').fill('02');
+    await page.getByTestId('calendar-input-year').fill(sixY);
+    await page.getByTestId('calendar-jump-submit').click();
+    await expect(page.getByTestId('calendar-typed-error')).toBeVisible();
+
+    // Verify picking a slot & clicking Reset all in Booking Summary works cleanly on 375px mobile
+    await expect(page.getByTestId('slot-09:00')).toHaveAttribute('data-slot-status', 'available');
+    await page.getByTestId('slot-09:00').click();
+    await expect(page.getByTestId('summary-reset-all')).toBeVisible();
+    await page.getByTestId('summary-reset-all').click();
+    await expect(page.getByTestId('summary-reset-all')).toHaveCount(0);
+
+    const calBox = await page.getByTestId('booking-calendar').boundingBox();
+    expect(calBox && calBox.width <= 375, 'Calendar exceeded 375px mobile viewport').toBe(true);
+    const hasMobileCalOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 2,
+    );
+    expect(hasMobileCalOverflow, 'Horizontal overflow on /book mobile calendar').toBe(false);
 
     // Verify sticky header stays pinned at top when scrolling down on Public page
     await page.goto('/');

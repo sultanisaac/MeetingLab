@@ -26,7 +26,7 @@ export const marketingCopyId = {
       code: 'LAB-02',
       title: 'Ruang Meeting per Jam',
       description:
-        'Sewa Focus Pod kedap suara, Boardroom 8 orang, Pitch Theater, hingga Event Lab 40 orang per 30 menit (WIB)—dengan diskon member 20% dan kuota jam bulanan.',
+        'Sewa Focus Pod kedap suara, Boardroom 8 orang, Pitch Theater, hingga Event Lab 40 orang per jam (WIB)—dengan diskon member 20% dan kuota jam bulanan.',
       href: '/rooms',
       cta: 'Lihat semua ruangan',
     },
@@ -50,7 +50,7 @@ export const marketingCopyId = {
     {
       step: '02',
       code: 'BOOK',
-      title: 'Kunci slot 30 menit (WIB)',
+      title: 'Kunci slot 1 jam (WIB)',
       description:
         'Pantau ketersediaan live di Menteng, Kebon Sirih, dan Thamrin. Pilih jam berurutan, gunakan kuota bulanan Anda, dan tambahkan kopi atau paket AV.',
     },
@@ -102,7 +102,7 @@ export const marketingCopyId = {
     },
     {
       q: 'Bagaimana cara kerja kuota jam meeting dan diskon member 20%?',
-      a: 'Setiap paket Virtual Office sudah termasuk jam meeting bulanan (2 jam Starter, 8 jam Business, 20 jam Enterprise Lab). Saat checkout, Anda bisa memakai sisa kuota per 30 menit. Kelebihan jam otomatis dikenakan tarif member 20% lebih hemat.',
+      a: 'Setiap paket Virtual Office sudah termasuk jam meeting bulanan (2 jam Starter, 8 jam Business, 20 jam Enterprise Lab). Saat checkout, Anda bisa memakai sisa kuota per 1 jam. Kelebihan jam otomatis dikenakan tarif member 20% lebih hemat.',
     },
     {
       q: 'Apa yang terjadi saat surat pajak, token bank, atau paket datang untuk perusahaan saya?',
@@ -110,7 +110,7 @@ export const marketingCopyId = {
     },
     {
       q: 'Bagaimana sistem mencegah double-booking saat checkout?',
-      a: 'Begitu Anda masuk tahap pembayaran, MeetingLab mengunci setiap slot 30 menit secara eksklusif di Redis selama 10 menit dengan timer hitung mundur. Pengguna lain tidak bisa memesan slot yang sama selama Anda menyelesaikan pembayaran.',
+      a: 'Begitu Anda masuk tahap pembayaran, MeetingLab mengunci setiap slot 1 jam secara eksklusif di Redis selama 10 menit dengan timer hitung mundur. Pengguna lain tidak bisa memesan slot yang sama selama Anda menyelesaikan pembayaran.',
     },
     {
       q: 'Bisakah pindah dari bulanan ke tahunan atau upgrade paket kapan saja?',

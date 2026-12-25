@@ -60,14 +60,14 @@ describe('Pricing & Tax Domain Logic', () => {
   it('marks booking as fullyCoveredByQuota when quota covers full room cost and no paid add-ons', () => {
     const result = calculateRoomBookingPrice({
       hourlyRateIdr: 150_000,
-      durationMinutes: 90, // 1.5h
+      durationMinutes: 120, // 2h
       attendees: 3,
       isMember: true,
-      requestedQuotaHours: 2, // capped to duration 1.5h
-      availableQuotaHours: 3.5,
+      requestedQuotaHours: 3, // capped to duration 2h
+      availableQuotaHours: 3,
     });
 
-    expect(result.quotaHoursApplied).toBe(1.5);
+    expect(result.quotaHoursApplied).toBe(2);
     expect(result.totalIdr).toBe(0);
     expect(result.fullyCoveredByQuota).toBe(true);
   });
